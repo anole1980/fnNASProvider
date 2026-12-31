@@ -1,0 +1,6 @@
+build/
+.DS_Store
+.screenshots/
+.trae-html-share-packages/
+docs/ui-design/impl/
+*.xcuserstate

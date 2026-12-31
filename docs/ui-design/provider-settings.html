@@ -1,0 +1,1866 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FnNAS / QuarkPan Provider 设置界面 · UI 设计稿</title>
+<style>
+  :root {
+    --canvas: #e9eaee;
+    --canvas-grid: rgba(0,0,0,0.035);
+    --panel-bg: #ffffff;
+    --win-bg: #f4f4f6;
+    --sidebar-bg: rgba(232, 232, 238, 0.92);
+    --card-bg: #ffffff;
+    --card-border: rgba(0, 0, 0, 0.085);
+    --separator: rgba(0, 0, 0, 0.075);
+    --text: #1d1d1f;
+    --text-2: #6e6e73;
+    --text-3: #86868b;
+    --control-bg: #ffffff;
+    --control-border: rgba(0,0,0,0.16);
+    --hover: rgba(0,0,0,0.04);
+    --accent: #1d6ff2;
+    --accent-soft: rgba(29, 111, 242, 0.12);
+    --sidebar-sel: rgba(0,0,0,0.065);
+    --shadow-win: 0 28px 80px rgba(0,0,0,0.18), 0 4px 16px rgba(0,0,0,0.08), 0 0 0 0.5px rgba(0,0,0,0.12);
+    --shadow-card: 0 1px 2px rgba(0,0,0,0.025);
+    --badge-new-bg: rgba(175, 82, 222, 0.12);
+    --badge-new-fg: #9333ea;
+    --badge-exist-bg: rgba(10, 132, 255, 0.11);
+    --badge-exist-fg: #0a64d8;
+    --warn-bg: rgba(255, 204, 0, 0.13);
+    --warn-border: rgba(218, 165, 32, 0.38);
+    --warn-text: #7c5200;
+    --danger: #e03131;
+    --danger-soft: rgba(224, 49, 49, 0.07);
+    --sheet-bg: #f6f6f8;
+    --input-bg: #ffffff;
+    --toolbar-bg: rgba(255,255,255,0.86);
+  }
+  html[data-theme="dark"] {
+    --canvas: #161618;
+    --canvas-grid: rgba(255,255,255,0.03);
+    --panel-bg: #242427;
+    --win-bg: #232326;
+    --sidebar-bg: rgba(44, 44, 48, 0.95);
+    --card-bg: #2d2d30;
+    --card-border: rgba(255, 255, 255, 0.09);
+    --separator: rgba(255, 255, 255, 0.08);
+    --text: #f5f5f7;
+    --text-2: #a1a1a6;
+    --text-3: #7d7d82;
+    --control-bg: #3a3a3e;
+    --control-border: rgba(255,255,255,0.18);
+    --hover: rgba(255,255,255,0.06);
+    --accent-soft: rgba(59, 130, 246, 0.22);
+    --sidebar-sel: rgba(255,255,255,0.1);
+    --shadow-win: 0 30px 90px rgba(0,0,0,0.55), 0 0 0 0.5px rgba(255,255,255,0.14);
+    --badge-new-fg: #c084fc;
+    --badge-exist-fg: #60a5fa;
+    --warn-bg: rgba(255, 190, 0, 0.12);
+    --warn-border: rgba(255, 190, 0, 0.3);
+    --warn-text: #f3c969;
+    --danger-soft: rgba(255, 69, 58, 0.12);
+    --sheet-bg: #2c2c2f;
+    --input-bg: #3a3a3e;
+    --toolbar-bg: rgba(36,36,39,0.88);
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Helvetica Neue", sans-serif;
+    background-color: var(--canvas);
+    background-image: radial-gradient(var(--canvas-grid) 1px, transparent 1px);
+    background-size: 18px 18px;
+    color: var(--text);
+    min-height: 100vh;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* ===== 评审工具栏（非应用 UI，属于设计稿审阅外壳） ===== */
+  .review-bar {
+    position: sticky; top: 0; z-index: 50;
+    display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+    padding: 12px 24px;
+    background: var(--toolbar-bg);
+    backdrop-filter: saturate(180%) blur(20px);
+    -webkit-backdrop-filter: saturate(180%) blur(20px);
+    border-bottom: 1px solid var(--card-border);
+  }
+  .review-title { font-weight: 700; font-size: 14px; letter-spacing: 0.2px; margin-right: 6px; }
+  .review-sub { font-size: 12px; color: var(--text-2); }
+  .seg {
+    display: inline-flex; padding: 2px; border-radius: 8px;
+    background: rgba(120,120,128,0.14); gap: 2px;
+  }
+  .seg button {
+    border: 0; background: transparent; color: var(--text);
+    font: inherit; font-size: 12.5px; font-weight: 500;
+    padding: 5px 13px; border-radius: 6px; cursor: pointer;
+    transition: all .15s ease; white-space: nowrap;
+  }
+  .seg button.active {
+    background: var(--panel-bg);
+    box-shadow: 0 1px 3px rgba(0,0,0,0.14), 0 0 0 0.5px rgba(0,0,0,0.04);
+    font-weight: 600;
+  }
+  .seg.brand-fnnas button.active { color: #1d6ff2; }
+  .seg.brand-quark button.active { color: #0891b2; }
+  .review-divider { width: 1px; height: 22px; background: var(--separator); }
+  .pill-toggle {
+    display: inline-flex; align-items: center; gap: 6px;
+    font-size: 12.5px; color: var(--text); cursor: pointer; user-select: none;
+    padding: 5px 9px; border-radius: 6px;
+  }
+  .pill-toggle:hover { background: var(--hover); }
+  .pill-toggle input { accent-color: var(--accent); cursor: pointer; }
+  .review-actions { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+  .btn-ghost {
+    border: 1px solid var(--control-border); background: var(--control-bg); color: var(--text);
+    font: inherit; font-size: 12px; font-weight: 500; padding: 5px 11px; border-radius: 6px; cursor: pointer;
+  }
+  .btn-ghost:hover { background: var(--hover); }
+
+  .stage { display: flex; justify-content: center; padding: 28px 20px 48px; }
+
+  /* ===== macOS 窗口 ===== */
+  .mac-window {
+    width: 1060px; height: 735px; border-radius: 13px; overflow: hidden;
+    background: var(--win-bg); box-shadow: var(--shadow-win);
+    display: flex; flex-direction: column; position: relative;
+    font-size: 13px;
+  }
+  .titlebar {
+    height: 50px; flex: 0 0 50px; display: flex; align-items: center;
+    background: var(--sidebar-bg); border-bottom: 1px solid var(--separator);
+    position: relative; user-select: none;
+  }
+  .traffic { display: flex; gap: 8px; padding-left: 16px; align-items: center; }
+  .tl { width: 12px; height: 12px; border-radius: 50%; box-shadow: inset 0 0 0 0.5px rgba(0,0,0,0.12); }
+  .tl.r { background: #ff5f57; } .tl.y { background: #febc2e; } .tl.g { background: #28c840; }
+  .win-title {
+    position: absolute; left: 224px; right: 0; text-align: left; padding-left: 22px;
+    font-weight: 600; font-size: 13px; color: var(--text); pointer-events: none;
+  }
+  .win-toolbar-right {
+    position: absolute; right: 16px; display: flex; gap: 8px; align-items: center;
+  }
+  .toolbar-chip {
+    font-size: 11.5px; color: var(--text-2); border: 1px solid var(--control-border);
+    padding: 3px 9px; border-radius: 5px; background: var(--control-bg); cursor: pointer;
+  }
+  .toolbar-chip:hover { background: var(--hover); }
+
+  .win-body { flex: 1; display: flex; min-height: 0; }
+
+  /* 侧边栏 */
+  .sidebar {
+    width: 208px; flex: 0 0 208px; background: var(--sidebar-bg);
+    border-right: 1px solid var(--separator); padding: 14px 10px 12px;
+    display: flex; flex-direction: column;
+  }
+  .app-brand { display: flex; align-items: center; gap: 10px; padding: 4px 8px 16px; }
+  .app-icon {
+    width: 34px; height: 34px; border-radius: 8px; display: flex; align-items: center; justify-content: center;
+    color: white; box-shadow: 0 2px 6px rgba(0,0,0,0.15), inset 0 0.5px 0 rgba(255,255,255,0.35);
+    flex: 0 0 34px;
+  }
+  .app-name { font-weight: 700; font-size: 13.5px; line-height: 1.25; }
+  .app-ver { font-size: 10.5px; color: var(--text-3); margin-top: 2px; }
+  .side-group-label { font-size: 11px; font-weight: 600; color: var(--text-3); padding: 4px 10px 6px; }
+  .side-item {
+    display: flex; align-items: center; gap: 9px; padding: 5.5px 10px; border-radius: 7px;
+    font-size: 13px; color: var(--text); cursor: pointer; margin-bottom: 2px; user-select: none;
+    transition: background .12s;
+  }
+  .side-item svg { width: 16px; height: 16px; color: var(--accent); flex: 0 0 16px; }
+  .side-item:hover { background: var(--hover); }
+  .side-item.active { background: var(--sidebar-sel); font-weight: 600; }
+  .side-spacer { flex: 1; }
+  .side-status {
+    margin: 8px 4px 2px; padding: 10px 10px; border-radius: 8px;
+    background: var(--card-bg); border: 1px solid var(--card-border);
+  }
+  .status-line { display: flex; align-items: center; gap: 6px; font-size: 11.5px; font-weight: 600; }
+  .dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; flex: 0 0 7px; }
+  .dot.green { background: #28c840; box-shadow: 0 0 0 3px rgba(40,200,64,0.15); }
+  .dot.amber { background: #ffae00; box-shadow: 0 0 0 3px rgba(255,174,0,0.16); }
+  .side-mount { font-size: 10.5px; color: var(--text-3); margin: 6px 0 8px; word-break: break-all; line-height: 1.35; }
+  .side-open-btn {
+    width: 100%; border: 1px solid var(--control-border); background: var(--control-bg); color: var(--text);
+    font: inherit; font-size: 11px; padding: 4px 0; border-radius: 5px; cursor: pointer;
+  }
+  .side-open-btn:hover { background: var(--hover); }
+
+  /* 内容区 */
+  .content-wrap { flex: 1; position: relative; display: flex; flex-direction: column; min-width: 0; }
+  .content-scroll { flex: 1; overflow-y: auto; padding: 24px 30px 36px; scroll-behavior: smooth; }
+  .content-scroll::-webkit-scrollbar { width: 8px; }
+  .content-scroll::-webkit-scrollbar-thumb { background: rgba(120,120,128,0.25); border-radius: 4px; }
+
+  .pane-header { margin-bottom: 16px; display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+  .pane-title { font-size: 21px; font-weight: 700; letter-spacing: -0.2px; margin: 0 0 5px; }
+  .pane-desc { font-size: 12px; color: var(--text-2); margin: 0; line-height: 1.45; }
+  .anno-open-btn {
+    border: 1px solid var(--card-border); background: var(--card-bg); color: var(--accent);
+    font: inherit; font-size: 11.5px; padding: 5px 10px; border-radius: 6px; cursor: pointer; white-space: nowrap;
+  }
+
+  .pending-banner {
+    display: flex; align-items: center; gap: 10px; margin-bottom: 14px; padding: 9px 13px;
+    border-radius: 8px; background: var(--warn-bg); border: 1px solid var(--warn-border);
+    font-size: 12px; color: var(--warn-text);
+  }
+  .pending-banner .grow { flex: 1; }
+  .mini-btn {
+    border: 1px solid rgba(0,0,0,0.14); background: var(--control-bg); color: var(--text);
+    font: inherit; font-size: 11.5px; font-weight: 500; padding: 3px 10px; border-radius: 5px; cursor: pointer;
+    white-space: nowrap;
+  }
+  .mini-btn.primary { background: var(--accent); color: #fff; border-color: transparent; }
+  .mini-btn:hover { filter: brightness(0.97); }
+
+  .group-label { font-size: 12px; font-weight: 600; color: var(--text-2); margin: 20px 0 7px 2px; display: flex; align-items: center; justify-content: space-between; }
+  .group-label:first-of-type { margin-top: 4px; }
+  .card {
+    background: var(--card-bg); border: 1px solid var(--card-border); border-radius: 10px;
+    box-shadow: var(--shadow-card); overflow: visible; margin-bottom: 4px;
+  }
+  .card.danger-card { border-color: rgba(224,49,49,0.28); }
+  .row {
+    display: flex; align-items: center; justify-content: space-between; gap: 22px;
+    padding: 11px 15px; border-bottom: 1px solid var(--separator); position: relative;
+  }
+  .row:last-child { border-bottom: none; }
+  .row.col { flex-direction: column; align-items: stretch; gap: 10px; }
+  .row.highlight { background: rgba(255, 190, 0, 0.12); animation: fadeHi 2.4s ease forwards; }
+  @keyframes fadeHi { 0%, 60% { background: rgba(255, 196, 0, 0.22); } 100% { background: transparent; } }
+  .row-main { flex: 1; min-width: 0; }
+  .row-title { font-size: 13px; font-weight: 500; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; line-height: 1.35; }
+  .row-sub { font-size: 11.5px; color: var(--text-2); margin-top: 3px; line-height: 1.42; max-width: 490px; }
+  .row-ctrl { flex: 0 0 auto; display: flex; align-items: center; gap: 8px; }
+
+  .tag {
+    font-size: 10px; font-weight: 600; padding: 1px 5px; border-radius: 4px; line-height: 1.4;
+  }
+  .tag.new { background: var(--badge-new-bg); color: var(--badge-new-fg); }
+  .tag.exist { background: var(--badge-exist-bg); color: var(--badge-exist-fg); }
+
+  .anno-badge {
+    display: inline-flex; align-items: center; justify-content: center;
+    min-width: 17px; height: 17px; border-radius: 50%; padding: 0 4px;
+    font-size: 10px; font-weight: 700; cursor: pointer;
+    background: rgba(255, 159, 10, 0.18); color: #c77700; border: 1px solid rgba(255, 159, 10, 0.42);
+    transition: transform .1s;
+  }
+  .anno-badge:hover { transform: scale(1.12); background: #ff9f0a; color: white; }
+  html[data-theme="dark"] .anno-badge { color: #ffb340; }
+
+  /* 开关 */
+  .switch {
+    width: 36px; height: 21px; border-radius: 11px; background: rgba(120,120,128,0.28);
+    position: relative; cursor: pointer; transition: background .18s ease; flex: 0 0 36px;
+  }
+  .switch::after {
+    content: ''; position: absolute; top: 2px; left: 2px; width: 17px; height: 17px;
+    border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,0.25);
+    transition: transform .18s ease;
+  }
+  .switch.on { background: var(--accent); }
+  .switch.on::after { transform: translateX(15px); }
+
+  /* 下拉框 */
+  .popup-wrap { position: relative; }
+  .popup-btn {
+    min-width: 158px; max-width: 250px; display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    background: var(--control-bg); color: var(--text); border: 1px solid var(--control-border);
+    border-radius: 6px; padding: 4px 9px; font: inherit; font-size: 12.5px; cursor: pointer;
+    box-shadow: 0 0.5px 1px rgba(0,0,0,0.06);
+  }
+  .popup-btn span.lbl { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .chev { font-size: 9px; color: var(--text-3); flex: 0 0 auto; }
+  .popup-menu {
+    position: absolute; right: 0; top: calc(100% + 5px); z-index: 40; min-width: 100%; width: max-content; max-width: 300px;
+    background: var(--panel-bg); border: 1px solid var(--card-border); border-radius: 8px;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.18), 0 0 0 0.5px rgba(0,0,0,0.08); padding: 4px; display: none;
+  }
+  .popup-menu.open { display: block; }
+  .popup-opt {
+    display: flex; align-items: center; gap: 8px; padding: 5px 9px; border-radius: 5px;
+    font-size: 12.5px; cursor: pointer; color: var(--text);
+  }
+  .popup-opt:hover { background: var(--accent); color: white; }
+  .popup-opt .check { width: 12px; font-size: 11px; visibility: hidden; }
+  .popup-opt.sel .check { visibility: visible; }
+
+  /* 输入框 */
+  .text-input {
+    width: 215px; background: var(--input-bg); color: var(--text); border: 1px solid var(--control-border);
+    border-radius: 6px; padding: 4px 8px; font: inherit; font-size: 12.5px; outline: none;
+  }
+  .text-input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+  .text-input.small { width: 90px; }
+  .text-area {
+    width: 100%; height: 78px; resize: none; background: var(--input-bg); color: var(--text);
+    border: 1px solid var(--control-border); border-radius: 7px; padding: 8px 10px; font-family: ui-monospace, monospace;
+    font-size: 11.5px; outline: none;
+  }
+  .text-area:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+
+  .btn {
+    font: inherit; font-size: 12.5px; font-weight: 500; padding: 4px 12px; border-radius: 6px;
+    border: 1px solid var(--control-border); background: var(--control-bg); color: var(--text);
+    cursor: pointer; box-shadow: 0 0.5px 1px rgba(0,0,0,0.06); white-space: nowrap;
+  }
+  .btn:hover { background: var(--hover); }
+  .btn.primary { background: var(--accent); color: white; border-color: transparent; }
+  .btn.primary:hover { filter: brightness(1.06); }
+  .btn.danger { color: var(--danger); }
+  .btn.danger-solid { background: var(--danger); color: white; border-color: transparent; }
+  .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+  /* 滑块 */
+  .slider-box { display: flex; align-items: center; gap: 10px; }
+  input[type="range"] { -webkit-appearance: none; appearance: none; width: 130px; height: 4px; border-radius: 2px; background: rgba(120,120,128,0.32); outline: none; cursor: pointer; }
+  input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 15px; height: 15px; border-radius: 50%; background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,0.28), 0 0 0 0.5px rgba(0,0,0,0.06); }
+  .val-pill {
+    min-width: 34px; text-align: center; font-size: 12px; font-variant-numeric: tabular-nums;
+    background: rgba(120,120,128,0.12); border-radius: 5px; padding: 3px 6px;
+  }
+
+  /* 状态与提示卡 */
+  .status-card { padding: 13px 15px; display: flex; gap: 13px; align-items: center; }
+  .status-icon {
+    width: 40px; height: 40px; border-radius: 10px; background: var(--accent-soft); color: var(--accent);
+    display: flex; align-items: center; justify-content: center; flex: 0 0 40px;
+  }
+  .kv-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px 20px; margin-top: 6px; }
+  .kv { font-size: 11.5px; color: var(--text-2); }
+  .kv b { color: var(--text); font-weight: 500; }
+
+  .callout {
+    margin-top: 8px; padding: 9px 12px; border-radius: 8px; font-size: 11.5px; line-height: 1.45;
+    display: flex; gap: 8px; align-items: flex-start;
+  }
+  .callout.info { background: var(--accent-soft); color: var(--text); }
+  .callout.warn { background: var(--warn-bg); border: 1px solid var(--warn-border); color: var(--warn-text); }
+  .callout.danger { background: var(--danger-soft); border: 1px solid rgba(224,49,49,0.25); color: var(--danger); }
+
+  .preview-strip {
+    display: flex; flex-wrap: wrap; gap: 8px; padding: 10px 12px; background: rgba(120,120,128,0.07); border-radius: 8px;
+  }
+  .folder-chip {
+    display: inline-flex; align-items: center; gap: 6px; font-size: 12px; padding: 4px 9px;
+    background: var(--card-bg); border: 1px solid var(--card-border); border-radius: 6px;
+  }
+  .folder-chip.new-name { border-color: var(--accent); color: var(--accent); font-weight: 600; }
+
+  .pill-status { font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 10px; display: inline-flex; align-items: center; gap: 5px; }
+  .pill-status.ok { background: rgba(40,200,64,0.12); color: #1d8a2e; }
+  .pill-status.warn { background: var(--warn-bg); color: #b77900; }
+
+  .foot-note { font-size: 11px; color: var(--text-3); margin: 8px 2px 0; line-height: 1.45; }
+
+  /* Toast */
+  .toast {
+    position: absolute; bottom: 18px; left: 50%; transform: translateX(-50%) translateY(20px);
+    background: rgba(30,30,32,0.92); color: #fff; font-size: 12px; padding: 8px 15px; border-radius: 18px;
+    box-shadow: 0 6px 20px rgba(0,0,0,0.22); opacity: 0; pointer-events: none; transition: all .25s ease; z-index: 70;
+    white-space: nowrap;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  /* macOS Sheet（从窗口顶部滑下） */
+  .sheet-backdrop {
+    position: absolute; inset: 0; background: rgba(0,0,0,0.22); z-index: 60;
+    display: none; align-items: flex-start; justify-content: center;
+  }
+  .sheet-backdrop.open { display: flex; }
+  .sheet {
+    width: 430px; margin-top: 50px; background: var(--sheet-bg); border-radius: 0 0 11px 11px;
+    box-shadow: 0 20px 50px rgba(0,0,0,0.3), 0 0 0 0.5px rgba(0,0,0,0.12);
+    padding: 24px 24px 18px; animation: sheetDrop .24s cubic-bezier(.2,.8,.2,1);
+  }
+  @keyframes sheetDrop { from { transform: translateY(-40px); opacity: 0.4; } to { transform: translateY(0); opacity: 1; } }
+  .sheet-title { font-size: 15px; font-weight: 700; margin: 0 0 8px; }
+  .sheet-body { font-size: 12.5px; color: var(--text-2); line-height: 1.5; }
+  .sheet-actions { display: flex; justify-content: flex-end; gap: 9px; margin-top: 20px; }
+  .sheet-check { display: flex; align-items: flex-start; gap: 8px; margin-top: 12px; font-size: 12px; color: var(--text); cursor: pointer; }
+
+  /* 多账号侧边栏与卡片 */
+  .side-acct {
+    display: flex; align-items: center; gap: 8px; padding: 6px 9px; border-radius: 7px;
+    cursor: pointer; margin-bottom: 2px; user-select: none; transition: background .12s;
+  }
+  .side-acct:hover { background: var(--hover); }
+  .side-acct.active { background: var(--sidebar-sel); font-weight: 600; }
+  .acct-avatar {
+    width: 24px; height: 24px; border-radius: 6px; display: flex; align-items: center; justify-content: center;
+    font-size: 11px; font-weight: 700; color: var(--accent); background: var(--accent-soft); flex: 0 0 24px;
+  }
+  .acct-title-line { font-size: 12.5px; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .acct-sub-line { font-size: 10px; color: var(--text-3); line-height: 1.25; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 120px; }
+  .side-add {
+    display: flex; align-items: center; gap: 6px; margin: 3px 4px 8px; padding: 5px 8px;
+    font-size: 11.5px; color: var(--accent); cursor: pointer; border-radius: 6px; font-weight: 500;
+  }
+  .side-add:hover { background: var(--accent-soft); }
+  .scope-chip {
+    display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 600;
+    background: var(--accent-soft); color: var(--accent); padding: 2px 8px; border-radius: 10px; margin-bottom: 8px;
+  }
+  .acct-manage-card { padding: 14px 16px; margin-bottom: 11px; }
+  .acct-mc-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .acct-mc-path { font-size: 11.5px; color: var(--text-2); margin-top: 7px; line-height: 1.45; }
+  .acct-mc-actions { display: flex; gap: 7px; align-items: center; flex-wrap: wrap; margin-top: 11px; }
+
+  /* 批注抽屉 */
+  .anno-drawer {
+    position: absolute; top: 50px; right: 0; bottom: 0; width: 362px; z-index: 45;
+    background: var(--panel-bg); border-left: 1px solid var(--card-border);
+    box-shadow: -12px 0 32px rgba(0,0,0,0.12); transform: translateX(102%);
+    transition: transform .24s cubic-bezier(.2,.8,.2,1); display: flex; flex-direction: column;
+  }
+  .anno-drawer.open { transform: translateX(0); }
+  .drawer-head { padding: 14px 16px 10px; border-bottom: 1px solid var(--separator); display: flex; align-items: center; justify-content: space-between; }
+  .drawer-title { font-size: 13px; font-weight: 700; }
+  .drawer-close { border: 0; background: transparent; color: var(--text-2); font-size: 16px; cursor: pointer; padding: 2px 6px; }
+  .drawer-body { flex: 1; overflow-y: auto; padding: 12px 16px 24px; }
+  .anno-card { border: 1px solid var(--card-border); border-radius: 8px; padding: 11px 12px; margin-bottom: 10px; background: var(--win-bg); }
+  .anno-card.focus { border-color: #ff9f0a; box-shadow: 0 0 0 3px rgba(255,159,10,0.14); }
+  .anno-card-top { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; flex-wrap: wrap; }
+  .anno-key { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 10.5px; color: var(--accent); margin: 4px 0 7px; word-break: break-all; }
+  .anno-meta { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 6px; }
+  .meta-chip { font-size: 10px; padding: 2px 6px; border-radius: 4px; background: rgba(120,120,128,0.13); color: var(--text-2); font-weight: 500; }
+  .meta-chip.fx-instant { background: rgba(40,200,64,0.12); color: #1d8a2e; }
+  .meta-chip.fx-reload { background: rgba(255,159,10,0.14); color: #b46900; }
+  .meta-chip.fx-domain { background: rgba(224,49,49,0.11); color: #d63030; }
+  html[data-theme="dark"] .meta-chip.fx-instant { color: #4ade80; }
+  html[data-theme="dark"] .meta-chip.fx-reload { color: #fbbf24; }
+  html[data-theme="dark"] .meta-chip.fx-domain { color: #f87171; }
+  .anno-note { font-size: 11.5px; color: var(--text); line-height: 1.48; }
+  .anno-code { font-family: ui-monospace, Menlo, monospace; font-size: 10.5px; color: var(--text-2); margin-top: 7px; padding-top: 6px; border-top: 1px dashed var(--separator); word-break: break-all; }
+
+  /* 配置清单对照表视图 */
+  .table-view { display: none; max-width: 1440px; margin: 0 auto; padding: 24px 28px 48px; }
+  body.table-mode .stage { display: none; }
+  body.table-mode .table-view { display: block; }
+  .table-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-bottom: 14px; flex-wrap: wrap; }
+  .phase-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-bottom: 18px; }
+  .phase-card { background: var(--card-bg); border: 1px solid var(--card-border); border-radius: 10px; padding: 13px 15px; }
+  .phase-card h4 { margin: 0 0 6px; font-size: 13px; }
+  .phase-card p { margin: 0; font-size: 12px; color: var(--text-2); line-height: 1.5; }
+  .spec-table-wrap { background: var(--card-bg); border: 1px solid var(--card-border); border-radius: 10px; overflow: hidden; }
+  table.spec { width: 100%; border-collapse: collapse; font-size: 12px; }
+  table.spec th {
+    text-align: left; padding: 10px 11px; background: rgba(120,120,128,0.08); color: var(--text-2);
+    font-weight: 600; font-size: 11.5px; border-bottom: 1px solid var(--card-border); white-space: nowrap;
+  }
+  table.spec td { padding: 9px 11px; border-bottom: 1px solid var(--separator); vertical-align: top; line-height: 1.45; }
+  table.spec tr:last-child td { border-bottom: none; }
+  table.spec tr:hover td { background: rgba(120,120,128,0.04); }
+  .mono { font-family: ui-monospace, Menlo, monospace; font-size: 11px; color: var(--text-2); }
+</style>
+</head>
+<body>
+
+<div class="review-bar">
+  <div>
+    <div class="review-title">Provider 设置中心 · UI 设计稿</div>
+    <div class="review-sub">v2 多账号架构 · 一账号一 Finder 域 · 账号级/全局设置分层 · 点击序号徽章查看代码落点</div>
+  </div>
+  <div class="seg brand-fnnas" id="appSeg">
+    <button data-app="fnnas" class="active" style="display:inline-flex;align-items:center;gap:5px;" onclick="switchApp('fnnas')"><img id="segIconFn" style="width:15px;height:15px;border-radius:4px;">飞牛 FnNAS</button>
+    <button data-app="quark" style="font-weight:600;display:inline-flex;align-items:center;gap:5px;" onclick="switchApp('quark')"><img id="segIconQk" style="width:15px;height:15px;border-radius:4px;">夸克 QuarkPan</button>
+  </div>
+  <div class="seg">
+    <button id="modeDesign" class="active" onclick="setMode('design')">窗口设计稿</button>
+    <button id="modeTable" onclick="setMode('table')">全量配置清单对照</button>
+  </div>
+  <div class="review-divider"></div>
+  <label class="pill-toggle"><input type="checkbox" id="annoToggle" onchange="toggleAnnoMode(this.checked)"> 显示批注编号</label>
+  <label class="pill-toggle"><input type="checkbox" id="darkToggle" onchange="setTheme(this.checked)"> 深色外观</label>
+  <div class="review-actions">
+    <button class="btn-ghost" onclick="copyMarkdown()">复制清单 Markdown</button>
+  </div>
+</div>
+
+<!-- ===================== 窗口设计稿 ===================== -->
+<div class="stage" id="stageView">
+  <div class="mac-window" id="macWindow" style="--accent:#1d6ff2; --accent-soft:rgba(29,111,242,0.12);">
+    <div class="titlebar">
+      <div class="traffic"><span class="tl r"></span><span class="tl y"></span><span class="tl g"></span></div>
+      <div class="win-title" id="winTitle">飞牛 NAS 设置</div>
+      <div class="win-toolbar-right">
+        <button class="toolbar-chip" onclick="openSheet('reimportHint')">配置热同步：已开启</button>
+      </div>
+    </div>
+    <div class="win-body">
+      <aside class="sidebar">
+        <div class="app-brand">
+          <div class="app-icon" id="brandIcon"></div>
+          <div>
+            <div class="app-name" id="brandName">飞牛 NAS</div>
+            <div class="app-ver">File Provider · 多账号版 v2</div>
+          </div>
+        </div>
+        <div style="flex:1;overflow-y:auto;min-height:0;">
+          <div class="side-group-label" id="sideAcctLabel">账号</div>
+          <div id="sideAccounts"></div>
+          <div class="side-add" onclick="openSheet('addAccount')">＋ 添加账号</div>
+          <div class="side-group-label" style="margin-top:5px;">当前账号设置</div>
+          <div id="sideItems"></div>
+          <div class="side-group-label" style="margin-top:6px;">应用</div>
+          <div id="sideGlobalItems"></div>
+        </div>
+        <div class="side-status" id="sideStatus" style="flex:0 0 auto;"></div>
+      </aside>
+      <div class="content-wrap">
+        <div class="content-scroll" id="contentScroll">
+          <div class="pane-header">
+            <div>
+              <h2 class="pane-title" id="paneTitle"></h2>
+              <p class="pane-desc" id="paneDesc"></p>
+            </div>
+            <button class="anno-open-btn" id="openAnnoBtn" onclick="openDrawer()">代码落点批注</button>
+          </div>
+          <div id="pendingSlot"></div>
+          <div id="paneContent"></div>
+          <div id="dangerSlot"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 批注抽屉 -->
+    <div class="anno-drawer" id="annoDrawer">
+      <div class="drawer-head">
+        <span class="drawer-title" id="drawerTitle">代码落点与生效方式</span>
+        <button class="drawer-close" onclick="closeDrawer()" title="关闭">✕</button>
+      </div>
+      <div class="drawer-body" id="drawerBody"></div>
+    </div>
+
+    <!-- Sheet 弹窗 -->
+    <div class="sheet-backdrop" id="sheetBackdrop" onclick="if(event.target===this)closeSheet()">
+      <div class="sheet" id="sheetContent"></div>
+    </div>
+
+    <div class="toast" id="toast"></div>
+  </div>
+</div>
+
+<!-- ===================== 配置清单对照视图 ===================== -->
+<div class="table-view" id="tableView">
+  <div class="table-toolbar">
+    <div>
+      <h2 style="margin:0 0 4px;font-size:20px;">全量配置项与实施对照表</h2>
+      <div style="font-size:12.5px;color:var(--text-2);">蓝标「现有」= 代码已有常量/机制，仅需参数化读取；紫标「新增」= 需补充新逻辑。点击行可跳转到对应设计稿位置。</div>
+    </div>
+    <div class="seg">
+      <button id="tblAll" class="active" onclick="filterTable('all')">全部</button>
+      <button id="tblFn" onclick="filterTable('fnnas')">仅飞牛独有/差异</button>
+      <button id="tblQuark" onclick="filterTable('quark')">仅夸克独有/差异</button>
+    </div>
+  </div>
+  <div class="callout warn" style="margin-bottom:14px;background:var(--accent-soft);border-color:var(--accent);color:var(--text);font-size:12.5px;">
+  <span>👥</span><span><b>多账号前置约束（v2 新增）</b>：以下配置默认均为<b>账号级独立配置</b>（持久化于 <code>accounts/&lt;accountID&gt;/</code>）；仅「播放器顺序、回环块大小、Spotlight 免物化名单、空闲退出、日志级别」归入全局通用设置。废弃进程级单例（ItemPathMap.shared / QuarkPartialFetcher.shared / 单一 tvstate.json），按域实例隔离 AccountContext。</span>
+</div>
+  <div class="phase-cards">
+    <div class="phase-card">
+      <h4><span class="tag exist">P0</span> 参数开放 · 低风险热生效</h4>
+      <p>将硬编码常量（分片 2MB/64MB、上传块 10MB、Quark 下载并发 4、缩略图顺序与 64MB 本地上限、空闲退出 300s、自愈阈值 1KB/60s）收编进 <code>ProviderSettings</code> 扩展字段，默认保持现值，行为零变化。</p>
+    </div>
+    <div class="phase-card">
+      <h4><span class="tag new">P1</span> 流式播放与节流防护统一</h4>
+      <p>把夸克已验证的 LoopbackStreamServer + LSSupportsOpeningFilesInPlace 抽象为共用方案，飞牛补齐「原地流式播放接管」开关；统一 Spotlight 免物化名单与取消在途整文件任务（evict）入口，规避 10 分钟 fetch-content 节流。</p>
+    </div>
+    <div class="phase-card">
+      <h4><span class="tag new">P2</span> 交互体验与高危运维兜底</h4>
+      <p>挂载显示名/消歧样式、Web Cookie 与 TV Token 双通道健康度展示、扫码授权 Sheet、文档缩略图大小上限；重建域/重导入/清空缓存统一带二次确认与「重建窗口期勿拖动文件」提示。</p>
+    </div>
+  </div>
+  <div class="spec-table-wrap">
+    <table class="spec" id="specTable">
+      <thead>
+        <tr>
+          <th>分类</th><th>配置项 / Key</th><th>取值与默认值</th><th>飞牛</th><th>夸克</th><th>生效方式</th><th>性质</th><th>代码落点</th>
+        </tr>
+      </thead>
+      <tbody id="specTbody"></tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+/* ===================== 图标 ===================== */
+const ICONS = {
+  fnnasLogo: `<img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAYAAADDPmHLAAAABGdBTUEAALGPC/xhBQAAACBjSFJNAAB6JgAAgIQAAPoAAACA6AAAdTAAAOpgAAA6mAAAF3CculE8AAAAeGVYSWZNTQAqAAAACAAEARoABQAAAAEAAAA+ARsABQAAAAEAAABGASgAAwAAAAEAAgAAh2kABAAAAAEAAABOAAAAAAAAAEgAAAABAAAASAAAAAEAA6ABAAMAAAABAAEAAKACAAQAAAABAAAAgKADAAQAAAABAAAAgAAAAAB7ATBAAAAACXBIWXMAAAsTAAALEwEAmpwYAAABy2lUWHRYTUw6Y29tLmFkb2JlLnhtcAAAAAAAPHg6eG1wbWV0YSB4bWxuczp4PSJhZG9iZTpuczptZXRhLyIgeDp4bXB0az0iWE1QIENvcmUgNi4wLjAiPgogICA8cmRmOlJERiB4bWxuczpyZGY9Imh0dHA6Ly93d3cudzMub3JnLzE5OTkvMDIvMjItcmRmLXN5bnRheC1ucyMiPgogICAgICA8cmRmOkRlc2NyaXB0aW9uIHJkZjphYm91dD0iIgogICAgICAgICAgICB4bWxuczpleGlmPSJodHRwOi8vbnMuYWRvYmUuY29tL2V4aWYvMS4wLyI+CiAgICAgICAgIDxleGlmOkNvbG9yU3BhY2U+MTwvZXhpZjpDb2xvclNwYWNlPgogICAgICAgICA8ZXhpZjpQaXhlbFhEaW1lbnNpb24+MTI4PC9leGlmOlBpeGVsWERpbWVuc2lvbj4KICAgICAgICAgPGV4aWY6UGl4ZWxZRGltZW5zaW9uPjEyODwvZXhpZjpQaXhlbFlEaW1lbnNpb24+CiAgICAgIDwvcmRmOkRlc2NyaXB0aW9uPgogICA8L3JkZjpSREY+CjwveDp4bXBtZXRhPgrYlyMPAAAccElEQVR4Ae1dCbQkVXn+q6q7X/fbZ2FmRLbBGRQhCCOjIhLhyI4skmBMDHFL3JIo4hrjMZOEoygKIpqQBKPmHOUET2JQYUA9ICqbOsDgsM4oM8PMwCxv5r15S2+15PtuVXVXv9f9XnV3Vc3rmb7v9Ota7v3vv93//ve/S4t00yHNAS1u6i/8urNMHDlaLHkZ6lrmWPbhmi5p24675s6Cr+vEV7c0TXbYjuxyNPk9rje/dq/sWLNGi41bkSvAmV93+nvLcpoj9nmapp/u2M5xoslCI4WqIq+ts4QcGltHxDZFHMcZ03RtE8o9BIW4W0/JL+/4oLYvNJwQGSMTyUU3OieKY79TdP1Sx5EVQBa3+FgkhJiofyFQ6mZxOaAJLIDAWopm+Lx0nsfVnbqu/+ePPqT9KgpOta0AF17vnCqGfBxSvlhPaTmbAqfBcqUeBY5dGB4HYA2EDcsqO6amaT8Bi7+09iPaPe0wqGUFeNNXnKUZsT8DlN6jpSRnlynzbitvRxihy8I0GFAENDYLArzVKcmatZ/Qfhe6fCBjSwpw3vXmpbqhfxkt/mV2qSv4AD+TvaQipJUivKhZ8uk7r9a+2SwCTSnACWuczJGD9j/quvYJdFC6bcXmnDZLxyGdX8MQgr4C5HGLZugfXfshbX9YhoRWgIs+7yywss4tRlq73CrB1HfNfVgeJ5QP1qBHE7vs/LxcLF7500/ltoapOJQCKOH3ON8zMtqbzGK31Ydh7IHKY2R0DCGd9Wldu+SHH9bmVAIYjtnTRZ8fXWBB+Hq6K/zZOTU/3lolW3RDe1XZdn5w9rXOUXNhNasCXPC3Tk85M/gNCp+Au6kzOGCVoQQp7VVG2rn1zBuc4dmwxmCicbKOttekMvpbrK7Zb8ykefqGMjN69NdnCvZNcNj+AuGkumP0hj7AudeZCOzo30co1+g6fPNUynOihShNGj5B2f7A3R8zbq6Xva4CnHvd+BLRex9CyHG5bSG0100dywEOETEHs08rlU6765PZZ6YTUrcL0JzcZ6E5y61iV/jTGdZp95h9FSNjLDC11BfRFVw2vSuYYQHO+2JpFdzI+x3Rsm5Qv9NI7uI7kwOYWDLgA1j2xXd/PHVH8P2MUYCj6X+H1t8VfpBLHX+N5oxkO85nXv1eB8HjaqrpAs6+wTkeWvJms1zXYayW6l51HAcs0xYtZbx20Uo5A8jf4xNQowBa2XyPnkllrRJWIxyg1RucA1fJ//ZuO/7La1MHLoKO2ICW0izHej94WVGACpvPvc7pcxzrt5puLHe4HCXB5Audy8RMaKqJQIYF54VzTRUEE8Qnyqood0zjSyqlex8MzQyXqsSVwV1ZMmalSifcc3XvdtJZsQC2FE/TjfRyJ8FhH7olsbEALj9lyuRkWYoFSymAu14QrDtYeiIlbwgeHpdh6NKTNaS3D4socil1n9g6CizP0tOpIaeUOhey/2aNAjiOcT6mEjGlGH/rZ4ugno3vL8rEeElKKsxMaXvLoDyGdXzzJ4cDiS2+DOtWLluguyxpBGn6+tMyOJRR1oGKkITOg8sXAi2lAO4owMGSQ8c5g+v3FAbEIqYPZTsxbsoL2ydk7568Ej67AFoDvytAloM2BWmlMozuLciObROyf6xUDbjGxHvKlL27Lc5qdvlkslKAM6+bXAr2r7Qt1hxPIuFsASO7C7Jr55QreJiCQ0HojTiqlAE8ME1H9uyekt278pzKjZUnDtaRoTN6qW3IscRLKUBGyxwNT2U4rsAPCSWRO1+clP0w+4pwmoJuUhxw+aHJ5ERJXgSP2CXyWTzJwUwhVhSa1nGErxTAsq0VunJN4XbHYPvp2e8CYYW8CcJioywefiUIlbwpYRaPvCohDK+pCbzo+wMuH4MleDlJ80YB2jI6XHEMSwiTpq2oCOoKfy59YvsoIxC3CzxbtqwXq3/pns1Vqrn3hIeOZhlLKQsgtv6S5kCEy01i9sHJ6bb8cPzycyklQDcwMlKIXPisgwqgOwEFwIOMX3lU3zRnk5MmhnrlrtlvgalUginERsb3l2LhH3RAyVx1AajMHYBGZWqAPJeMj+0rtkB6t4jPATaisdGS9PamvDiB/6bNb8qZMkdyuwBc8C6qD6GPI9BRKtGRYTXd1CoHGBJXMQJPYlHJSEkfSHlOIL1/Jv+xe9fqf4Z3Jye6pr9V/gXL+V3pwJAFKxClQ+jKvGIBgpW2c80WXyiYaizbDpxu2SoHaAXyGELTskadXAsQtCtt16BhcsePKUePcNvodSQA8BQO9QDmDSIx0pS3Z/QjtwA2pvKKsAA0Xc0mNT6NphdqtupE8qt21gJ9ZCX9KQbUok7KAhAsxdUCbjPwYcjXanZOAZVzdrA3Y0MxEQ0rH3xzBFTuTArhF1CYL+ticEq0icQpcgaIuC2csNpJweKRWgBqKrXUnc8PjyKVZlFfQc5f7UgubUWiiOFrTyYn/GIZyNly6ek4LydXRCi+uXo5VexagOYUZ65aqgpAtYjgE771gxAqDBixMDcln72yVxb267JnFJMVTbaOuYicD+/Z4nfutWTpgAZa+2QwM6lob0acqmGpfjIaWZEvVQVQXGpfAzgEDJssnG8x1JOXa945JK9e3is/e7SAmaoIbFxYBBLNB75oabnv8aKc9ope+YcrB2QAtHPZW7hEVWlfPtWO3pWTUgDiECXoMASxvrTk5SOX98r5pwzKbzeX5PcvapLCqqSDNXEF0JNbHNm0rSxvee2wvP+irBgOo6Xh7UBUcvL1LnluY/ERCTZLZXnzakPe+oYhODWO/PrZSRwl6I5KD1YFIOUlOyXrNk0qEt9x1rCcs4oePoJmTShBlPxxFSBKE+BalsY4Yo7bhN07arEp7z5vSLJoFUU4gRue43QEzkNTtqhx8U5+g7MTxcbK3MdBawk09/YY8q5zB2TpUEnMMF1nVM0/IKOELYBbs+aYcv6paXnlkVklz4kC5r/HoIUtxA46SyFgAxxdnt9tSckbKp+yvE/OflUaCzTiX4xbj1cVBYhBuerVJ1T0Bb2mXPI6tSbRUwAbDKERDN8X1gXeAQ+p40XIWu29Ab46HrzlDQPS32OiKyT9jXkQpYzcpuiPAji+UNDxTw0z2vie1YRzAaQtq1bqcszSnoq4OOxzZyd916Ty6qC7UELGSZpBY7fiJRk5/kju3WQYzBdNPdLbkEuNXAHbY3XFAtSrLupnDA9b2Hdw6sqs9GXY37tpuFeXgSwJb6z9ft7O/7Zl8aCOgJdPiSNDvYasPq4HjSOeCR+/pnrfiSoAdqdKHxr+MUuqC5Ao9v6sJmf8QVosM8wUMkvw04EJDcDByZpnnpSSHh6erZLb9R0Li6iDLtULJEhaYgpActnTDPfbsnCwSiGfsx982xuH5cQjy5LHRJLqmXz+VLM2uHKVYYZKJM3JetgFcKD144TOycdYculpQ2qyLIjzoiFDhuAW4UieBqf51Kug/WdKAYhITReBB63eN2qc7uYjkVzGRIufGQg/5rAMIoKL5DUrilIu5dUWqqpTFNQGXk+/r32i2KKWVAcZFGR38HmM1xUcNKyKNuXoRVPyybcOyeELMopNpMLHqq8H8yCcDCPvg+QF0WtDLtPl6VecXORFETXNzyf1AWJPWZ6Tf/mbJfLDhyflp4/mETXDzJlpgCkGdtRSV5k5UCDAHEJmF2NieMVvN5dbgbrmP3IhwcTIBqc1dCnL6hWOfPyPF8prVvYrDFz8qtTAQNQ4hkmhOU0B4mQQhAIiJwopGZ/yHECfC357QPVLBjPynnMycvnrB2QHJk+efn5CNu8x5aeP2LLpBSgC9QD5HNW6fACaFDCuGsia8rKljhwGJ2sg59bB6dc4qZpNUKy3Hz7PqXDw3nTykCwemMbuQOHxvAbe6EphAo/rXEZFjTsMaIxRnarbe4Q4H6Q3sl+XbXtsWb3Sg0Z6qBlMvjxxuQDbp/k54cgeeWzLlNx+/xhEmXKzqHxuZk6mZLS8XLBKl0tf1yunrMiB0WmPkcwTFcOIYPNJtewgYRUQivDK3ZZdJdk/JZJFbMzdLh5gRiVX9BeuAoCJfh/RbhWN2e2O9U2Y818+OSEXvaZXMgZa6Rx07seZAV/7v1HZuiclGfSTwQ6S5n5Jf14+fFkfhD+IBSXVoWWVjjkqqGaM/qoxM1BXFa9J7Jr6xYY8urnUrL0UwUUhJ8Jw278fCIqe9LoQSUAmbWBK1JH1zxVUHpdH7v96hX6zcVLuf8qRdAYDZ7vqQ7DlL+otyDXvGJQ//cMFVeE3BlUPfLzPqjKeVk8t1Q8+PSkPgsZUigrMdw0LToPT/m2Cw0AKD3+gbWQqLV+9fVT2YqEjSfVdtunkkBV3PJyXgpVxWYLMdKyY35CSvPfCLOLogTElASTHu+nohrtXsneR5P+tIyX52g/GJe/RiK3bGAYmR0RiCkCT4+o91gFg0ccDT6fkmlv3ym4cFjGTXDfnCPYWPLOdS8Q8z0+xmNFEW05ebssfnT5UZboq4tdQfTyfr7bsKcpnvr0bPk4a6yDc7kspeGX4GD/2ygegcFhnJKOkBjIIxrhJpJHqkdsfxn74vbvkry8elFVw3nLoHtzkqsSufXkZm8JJlxxL+W9gQiyzJBes7pOFcBIrSWWp5qs8n28XQHEcwa77n8yj5e+XJ7Zl0C2SDp9x/G5AhyejduWk/AjPCfA46N1VkGiHaz4hjWG45EGwqbQ8tFGXDV8bkzNOHJfTju+To5domCd3hb5+M84QKhiVQQIhWoiULB4QTCVXgukzKipgoeEzOIKmjNXFLi89nGhap/N2bnRd+NPLzah15gPVqFglLixLl7FJTbbsMuWBp6bkoaexgcbMqnOC3I7NR222iohsWIRn4lN9UoUTaELV18ld0fHRJW/n5Ee/seTOdVOyoN+RbAqRQjCtZKZkqpypGRvT+Vs8VJbDhuozwoJ6/+uP9shtv8gDhk8e887G2Ogp9oVPyLR+FpRvqphSQz1Nz0DwBmj3PZqksavS63LIV4j6PK3mjumKosn2cAgEBmFxyJiHB5+rH04M1ot37CmU1Qw+965LWDv/43Vl2TY6iHX47sOgMOoUie0RyQiqHXuyHkx8acoGQ/i4D74PhQiBevwJlb9epgAMv4nUy5boMzf4wYkhVutzxqW0yiTeV+8aIYhj7gWGRX3ILEcBdWE1KhPHc1/xarCG8BUmHhk17+JAYg6YFQUgIgqxOQrM9boZGD6DZsDkCyT/vQ+Tw8gqlnMrAmG4IyofAp8kl9y6fZV1cScmCnPV/BsNgOvjyLL+p36OcE+D3KgoQLii0ebyGRSESvPoPkfPOU3GLuLTHgYLT7t28/N/+DJBEJzC5T4HztC1mxj/oCGqYOIpebtw2y1fVQAOBNg3tZvaBOGQU6FS2IpCwvNapF81WcHl2tzONYhP1fL4OcJ/s0saL6ZlEpM9ocmrB54kE7GwpNeDwWcBOVcVoFHmQ+V5oEWy1fdmCvL2N6blrJMGsGQLTKAekfEh9MkHRZ3iwp9t+8ry+dvyMp7vEe+c6HnDVaUA1G+fvnmDWVKIzGj5muRSefnUFX3yJ2cMQmDtBUuncNrXt+8Zlx0jhhfQaq/5snR7ENzylDlTe9S5MDr7v99cQQWdzFLZlHNXpeSK0z3ht8HtkQlT/um7u+V/H0Dzwr7A9kUXEasDNLldgN/FBV5EVFVHgeEALWPYcjoikml/jyJNYwtp4wsF+cJtI3LvBq5mwmRWQNFaAFctQhm1KyeW90zAIekDkP56cuVSshwWLPd7q4mqXJ9+VQsheEeTf9e6cbn5jgnZuDOtJr5cidWrcTrc5O89BaDukwx+2k1RwGgXh9nL1xMFG6h6ju/GFPANc9VC4N0eHIu3blNebr13XH6F+Y1KnF953LX5Z8dutresvzF2s5WsfUcYrglwnUBckwGB0UFt/ibuooDRRHVNZKUQXObxvy8S/5prDKurkN18M4FjZxNGCJyQ4nE9e/absnF7Xn77nCUPPlOUx3+PLW42PH1M7TLOHwlDA0iQt/4n8LjpyyCMQ6gLQNSNDITk3YiiyzdfEXjHwA9jc42UmGrxXz/ZJ3c/gllKbOufxKKm0SlH9k1grSImeDLY6cwQtK9ovJrv6RBSAFf4nE107DKGP1iI4imELySO/3MDZRxVU9246r/zv599UeSBZ9nCIXRoD/c19nCtIhK7UbWaJ6hVfsF5+n0IKQAXkphyxEITC1INbFAdxmwhJKVkR4m5IV/uznklViI3SikIPI1yPLVTlWXX4WXuILlXyKsoQLBfqLxt4aKR+WwBVKRFeCjFK48oYxHpMLZn5QC7XXFB7B6IGkg0KzElX0bt8pjluU2P6ZAIBNG5600X5arLBiB8P67rMqDV/xRzc3N5rdYUb7mKBXDtWXzaGy8Zs0Mvw2VfvUKw7tA9kWT23LO/5V4EepI1rX72IhG/jUJGrvoSsYPeAqgzCWDvDsNv8w32Nl5HGEZKBfzM2+adJT+IhiJRCCNMzfHlURYAB1ZEMr6MD812IWMVMlz2dmfi1q4bkw1bsUGtsoGjXbyaL+/7Ac2XrJYI+hCBLqCaYf5escWFML41WVCGg3+k2UvXb81cZDqRt+W+Jybl+u9PYpEqVvJyMWf97KqeTvrXYQpQI9mQfEYZNVRrXHbnWFm+d99etRW9pk+E1ZjCruOntlrYyoYdyGYOGzgaB4pCIjSvsnWYAszehslZJWb8Bi7DtQadNRRRBzPzYKYK6/3m6z7ZNWbJv60tymghi2Vb/js3M30IzehBhA8nfKt9K0EcavNWwHfQhacAKjzmOgLtIn+AbWMmrcllr8/K6E/w44vYb0d0DsdBjGeehGNZKrRVr/iIQs5m05J1sAdBDwjVu3RDPYHnFTgJX5AY9Wmz3gCMigUgeVGQGAWMxuQFBRe8rpbgeUPvOmcRdhnlEatnbN+R4T5NXv5Sjv8bJfbpzInDJIIE8FpVU7nwAAQzNYIZ/XPW6n/agR6EUVGAdgAmUpbmHOaZ8iibGj6NhUBzfeJRjeP5M/EFVMD3IbIXYE2u+jD3dGXjvZ97JrROeuL6PKQlqk9c1EMqRNGAE/bCPkO2j/gV+YgH7/3ret/MX5tgNCDjalwPuqDu1XdtVu9uJoy62eJ46JPb7nenhoK5RnNsSsehEXkoBLmgpDWN1fUFpJ7WkWoJXiJ8xkMyKQtAZSD9UXxi5yI66TQ2/X3//gIWYWAD6IxUTyHcTHxTY809oa//3ZRMFtnFzAA27x5EISPC8AyAHwqOTgXiZCL7ZvbLdPR2j+fkn78zKr/ZhJOVQiWfdYHMEPi2vSW5/UH8yqmVDujGfNYEn452v10VqDqBPrwAf1q5jFMBXOuNlgpcua386Rcy8tFb9smfn5WX807tl2WI98P/myORUJ4zILJ+8xSOqhnDNw6g4pZjjgSU7N08cwBK/HUFtXbRC5SvKkAE5HAIxRUyFELNcCoC2EEQvpDSiMk/vzcnX/yfknznZyNy+EIDBzGn5tiA4R4ouRvRv407bNkzgZW72Guu/Il53PDZsOLga0UBqBQBxQjyu6lrtQESyMapAEGEGJrlL6FvxahgC84f5MGQYRKOpgBDde+cgSgoD1Nr63lcBagOVVuHVCvnigK0A7CmLOTBoRp/Pi7O7sCtE+0W5oD1qAk636WpQajRDRWHaf4Ln1iSp23uUiOYGclVgKAPOCNLcw8oDK6Z40kdSaTIdtwkgWyLddCacg0iVTYSy0rReOKZ02VqFmcfWX9nVbPlk8sf4EJylbZUE/t+NqpIhD8Ng0AXEB1DFMKYlCngvJ/4uwGXIo4MXOdwGoWVW7QfksiMHZSILYWvGyQwKsQJyAWmFIA9AE1BVPCpqZyVK5XYR0eF9OxwZhc+ywIRv9ufHdS8ekuUezLRtn6KxBdL5D6Azz1agWwPFlTkk7MCft0HyzcbD3nIdQiRNqSABigfAFoWbuzUBGeJcBpWgJYgUuSbwKHTs/JnlHugAHHwDz2hkrlSAPSLL8RlH7M4F887BrfT5ZEo/vSdcllXPJFXDODonLHJDaML/nNsbSf+xaNpHiFTWFgZhyYT/4Mt+cJnNxoHz9QuaAcyR1IKoOnGJtt0z++vugfRsJUEkJDenIZfBOPW6rhsTTT4HmgorvD5K+oxOtBYM2lrzrOkVdmYUqG8BZvF9sc5ZvOVgEe80gfpploOkCfsKtlQGNWMj0cIllsFW9f0qgJcvmjhDgyRfqfpyiDUYhbhna/d9Gx53U2uoMmLHhxNQ+Ersx8jY2DtUan9YqpgbWI1ygKsWaPxp7Ue1Hi6NlUv5g9//YXEpvF9KCsCaadF7IWjzLF+3HxX8JWMtUcevmnRfipApcnjOPu1sA0fjM/0sDovoRJX6zlMxLp9/Fio+r0/+Ae+05MIHj4+CX3T6JFutnLOYuI3orzDsat0x42KhhklsHmtX09FAbSy9kvHKO5AN3B4kr9lT4ZQCRgzoPC5b53r83hNhh1MiYLnhzSTtsSVnMI381OWrd/l87WGx6d8bO/Neqr3fXZ50n9/QL5rkDogGMRTaeICn0aGnspBAQprH/3ywgv9VxULwAeao/+HUy6+G1fpii32cyb4faAZlSCpiVbl2PglFke7OVgpDFI1PfKloUdsu3yvZmQT8Uco6O4nGR4ITiu1rOKGfYOjP65K3BsFVB5gdQVck885DtwydlTddNBwgM6fZjvXbl6z3I/4KdpqLACfPHrDgvscs3Qb+4vkvZSDht/zhxCYWD2VFbtU+Pnw8OL/no5YjQ9QeekYf2+Xi2djRLAkyRFBpf7uRWQcYMt3LAvbqJyP/WyNhgF3bZphAfj6sa8s2Ax38ZPYGK9yd/vpZPrpOPissfXbpc89duPiX9eK3r2rqwB89dhXFn/LtvLf0NLcZRsHal2YcfNVT+fEKk/dlXrFoi+44p75v34X4OXLmvrVBZk8DrGBM+xy2C1YMyvpPkmeA+z3nXLpKSjZX657n1ZuhEFDC8ACjBdbWuHtjlVcr5zCRlC6z+cVB3ikDXy3raZdfNv6GxZvnw25WRWABTdc/9LnDcu5BAcsr9fTs52yMVs13XdJcYB9PuZ0tmrl4iUbblz6+Fz1hh7sn/DhvUfhoOTvooLTD3SoeC6iDtX3bKCOVX7SLBf+7Imblq4Pw4fQCkBgJ1/13LAtQ1/VjMyVgiPXVWgxTC3dPPFyAEM9Nda3SneKOfG+x286YlvYCptSAB/oSVft+QCGiNfoemYhZpfwmB59Nx0IDihnzzan0BqvTU09d+26fz+1ocNXD7+WFICAVl2153hL9M8hZHwZ4wVwFOvB7z6LiQOwwoAM8TnmvYjcfvrxm5Y91EpVLSuAX9lJH9l7MWaYPoH7N2gGJhGhCA4PH+6mGDgAUw/BqyX9tv0Y9mBfv377Pd+V770V03ytpbYVgNVecYVjPH3E2FkwQ38F7M4Bkgv4nD/N4voJ3S6C/Gg+cUs4JnF0rp3jYo7CBCzufbi5ZXx09K7N36qd2GkevrIhrRRrXObEq0eOxLqCsxF/vAC5VmOdzxGYikxpXljZXWfQVYj6HER79GdhYUVtqwhTqu3ASaaPgGM/tjXj7iduGFKLOeuXb/5pJBagUbUnfNDp19L7jsV0xEoI/jgQtwwncr4EXRdUuqsEtXxDU7FtGxNwO8CrXWj7G7GLYmMmt3jTui9oY7V5u3ddDkTEgf8HTIBkuQr9jU0AAAAASUVORK5CYII=" style="width:100%;height:100%;display:block;border-radius:8px;" alt="飞牛">`,
+  quarkLogo: `<img src="data:image/png;base64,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" style="width:100%;height:100%;display:block;border-radius:8px;" alt="夸克">`,
+  person: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5"/></svg>`,
+  folder: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>`,
+  bolt: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></svg>`,
+  photo: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M21 15l-5-4-8 7"/></svg>`,
+  gear: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3.2"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.5-2-3.4-2.3 1a7 7 0 0 0-2.1-1.2L14.2 3h-4l-.3 2.7a7 7 0 0 0-2.1 1.2l-2.3-1-2 3.4 2 1.5A7 7 0 0 0 5 12c0 .4 0 .8.1 1.2l-2 1.5 2 3.4 2.3-1a7 7 0 0 0 2.1 1.2l.3 2.7h4l.3-2.7a7 7 0 0 0 2.1-1.2l2.3 1 2-3.4-2-1.5c.1-.4.1-.8.1-1.2z"/></svg>`,
+  cloud: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6.5 19a4.5 4.5 0 0 1-.4-9A6 6 0 0 1 18 9.5a4.8 4.8 0 0 1-.5 9.5z"/></svg>`,
+  trash: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>`,
+  play: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M10 8l6 4-6 4z"/></svg>`
+};
+
+/* ===================== 配置 Schema ===================== */
+const TABS = [
+  { id: 'account',  title: '账户与连接', descFn: '服务器地址、登录凭证与会话保活。凭证写入本账号独立配置 accounts/<ID>/account.json（0600），仅影响当前域。', descQ: '管理网页 Cookie 与 TV 双通道授权。列表/上传走网页 Cookie，原画分片与缩略图走 TV Token。', icon: 'person' },
+  { id: 'mount',    title: 'Finder 与挂载', descFn: 'Finder 侧边栏显示名称、跨卷同名消歧、回收站策略与写入过滤。', descQ: 'Finder 侧边栏显示名称、挂载管理与删除行为。挂载目录固定位于 ~/Library/CloudStorage。', icon: 'folder' },
+  { id: 'transfer', title: '传输与流式', descFn: '按需分片拉取（fetchPartialContents）、上传分块与本地缓存占用策略。', descQ: '分片拉取、并发下载与上传参数，以及绕过 macOS 整文件快照的本地回环播放。', icon: 'bolt' },
+  { id: 'preview',  title: '缩略图与预览', descFn: 'NAS 原生缩略图档位回退、本地文档预览上限与缩略图缓存管理。', descQ: 'TV 缩略图档位、目录缓存时长、本地文档预览，以及右键「预览播放」清晰度策略。', icon: 'photo' },
+  { id: 'advanced', title: '高级与维护', descFn: '防系统物化节流、异常尺寸自愈、后台驻留、日志诊断与同步数据库维护。', descQ: '防系统物化节流、异常尺寸自愈、后台驻留、日志诊断与同步数据库维护。', icon: 'gear' }
+];
+
+// 每项: key, label, sub, type, def/options, valuesLabel, exist('existing'|'new'), effect('即时'|'重载扩展'|'重建域'), code, note, apps('both'|'fnnas'|'quark')
+const SETTINGS = [
+  // ---------- 账户与连接 ----------
+  { tab:'account', key:'conn.host', label:'服务器主机地址', sub:'飞牛 NAS 局域网 IP 或域名。注意：修改后将按新主机重新注册 Finder 域。', type:'text', def:'192.168.31.10', exist:'existing', effect:'重建域', apps:'fnnas',
+    code:'sources/Host/main.swift:9 domainFor(config:)', note:'【多账号】新账号 domain identifier = com.guobin.fnnas.acct.<accountUUID>（不得含 / 或 :），改 host/user 不影响域标识。存量首账号沿用旧 identifier（com.guobin.fnnas.<host>.<user>）平滑迁移。账号凭证存于 accounts/<accountID>/account.json。' },
+  { tab:'account', key:'conn.port', label:'端口', sub:'fnOS 默认端口 5667。', type:'text', def:'5667', width:'small', exist:'existing', effect:'重建域', apps:'fnnas',
+    code:'sources/Host/main.swift:408 portField = 5667', note:'纯现有字段开放。建议校验 1~65535 合法区间，非法输入禁用保存按钮。' },
+  { tab:'account', key:'conn.username', label:'用户名', sub:'fnOS 登录账号，同时决定可访问的用户存储目录（volX/uid）。', type:'text', def:'admin', exist:'existing', effect:'重建域', apps:'fnnas',
+    code:'sources/Shared/FnOSClient.swift:11 FnOSConfig.username', note:'与 host 一样拼在 domain identifier 中，变更需走「保存并重连域」流程。' },
+  { tab:'account', key:'conn.password', label:'密码', sub:'保存在扩展容器 Application Support/config.json（权限 0600）。', type:'secret', def:'••••••••••', exist:'existing', effect:'重载扩展', apps:'fnnas',
+    code:'sources/Shared/SharedConfig.swift SharedConfig.save', note:'【多账号】密码/Token 存 accounts/<accountID>/account.json（0600）。vnode 监听需按账号目录监听并处理 .atomic 替换的 inode 变化；扩展实例在 invalidate() 时释放本账号引用，不影响同进程其他域实例。' },
+
+  { tab:'account', key:'conn.webCookie', label:'网页 Cookie（Web 通道）', sub:'从 pan.quark.cn 登录态复制的完整 Cookie 串（含 __pus/__puus）。用于目录列表、文件上传与转码预览。', type:'cookie', def:'__pus=eyJ...; __puus=4a2f...; __kp=9d81...; __uid=1024...', exist:'existing', effect:'即时', apps:'quark',
+    code:'sources/Shared/SharedConfig.swift / QuarkClient.swift', note:'现状为 NSSecureTextField 单行高框。设计改为可折叠多行密文框 + 「粘贴剪贴板」+ 显隐切换 + 健康度标识。__pus 约 4 天过期；过期只影响 Web 缩略图直链，不影响列表和 TV 原画链路，故界面给出分级提示而非报错。' },
+  { tab:'account', key:'conn.autoRelogin', label:'凭证/会话失效自动恢复', sub:'检测到会话过期（HTTP 401/403 或业务会话错误码）时自动重新登录或刷新 Token，不中断在途分片拉取。', type:'toggle', def:true, exist:'existing', effect:'即时', apps:'both',
+    code:'FnOS: refreshSession() / Quark: QuarkTVClient 单飞 refresh()', note:'两边均已有底层机制：FnNAS 在 getIcon 返回 404（token 过期特征）时强制重登；Quark TV 用单飞合并刷新避免并发互相顶掉 refresh_token。开放为可关闭开关（默认开）。' },
+  { tab:'account', key:'conn.requestTimeout', label:'API 请求超时', sub:'目录枚举、登录、元数据 RPC 等常规接口的超时时间。大文件分片下载超时单独在「传输与流式」配置。', type:'select', options:[['30 秒','30s'],['60 秒（默认）','60s'],['120 秒','120s']], def:'60s', exist:'existing', effect:'重载扩展', apps:'both',
+    code:'FnOS: FnOSClient.swift:96 =60 / Quark: QuarkClient.swift:63 =60', note:'当前 URLSession timeoutIntervalForRequest 写死 60s。改为启动时读取配置并允许热重建 URLSession。' },
+  { tab:'account', key:'conn.wsTimeout', label:'WebSocket RPC 响应超时', sub:'单次 file.ls / file.mv 等指令等待服务端回包的最长时间，防止 NAS 卡顿期间线程无限挂起。', type:'select', options:[['30 秒','30s'],['120 秒（默认）','120s'],['300 秒','300s']], def:'120s', exist:'existing', effect:'重载扩展', apps:'fnnas',
+    code:'sources/Shared/FnOSClient.swift:160, 341 timeout: 120', note:'fnOS 走 WebSocket RPC。多账号下每个账号独立持有自己的 FnOSClient 实例（存于该域扩展实例的 AccountContext），各账号超时与重连互不阻塞。' },
+
+  // ---------- Finder 与挂载 ----------
+  { tab:'mount', key:'mount.displayName', label:'Finder 挂载显示名称', sub:'显示在 Finder 侧边栏与“位置”中的名称。留空使用默认名称；修改后需重新注册域生效。', type:'text', def:'飞牛NAS (192.168.31.10)', exist:'existing', effect:'重建域', apps:'fnnas',
+    code:'sources/Host/main.swift:12 domainFor displayName', note:'QuickLook 扩展若按路径匹配（Quark QuickLookExtension.swift:19 依赖路径中的 displayName）需同步改为按路径前缀动态推导或读取 rootmap，避免自定义名称后 QL 失效。' },
+  { tab:'mount', key:'mount.displayNameQ', label:'Finder 挂载显示名称', sub:'默认「夸克网盘」。自定义后需重新注册域生效；QuickLook 扩展将同步适配新路径。', type:'text', def:'夸克网盘', exist:'existing', effect:'重建域', apps:'quark',
+    code:'sources/Host/main.swift:11-12 domainFor()', note:'【多账号】每个账号 displayName 必须唯一（即 CloudStorage 子目录名），首账号默认保留「夸克网盘」不动。QuickLookExtension.swift:30 写死 /Library/CloudStorage/夸克网盘/ 需改为读宿主同步的 mountmap.json（displayName → accountID），再读对应账号 Token。' },
+  { tab:'mount', key:'mount.enabled', label:'启用 Finder 集成', sub:'关闭即移除挂载域（removeDomain）。云端文件不受影响，本地未上传完成的新建文件会保留在待同步区提示。', type:'toggle', def:true, exist:'existing', effect:'即时', apps:'both',
+    code:'sources/Host/main.swift connect / disconnect (NSFileProviderManager.add/remove)', note:'把现有「连接并启用」和「移除 Finder 集成」两个按钮整合为清晰的开关 + 状态卡，保留独立按钮用于手动重连。' },
+
+  { tab:'mount', key:'mount.disambiguate', label:'跨卷同名目录自动消歧', sub:'不同存储卷（vol1/vol2…）下同名文件夹在合并视图中重名会被 Finder 互相覆盖，自动追加卷标后缀区分。', type:'toggle', def:true, exist:'existing', effect:'重载扩展', apps:'fnnas',
+    code:'FileProviderExtension.swift disambiguateRoot / rootmap.json', note:'【多账号】映射按账号隔离持久化到 accounts/<accountID>/rootmap.json（不能继续共用扩展容器根目录的单个 rootmap.json），各域根目录互不干擾。' },
+  { tab:'mount', key:'mount.disambiguateStyle', label:'同名消歧后缀格式', sub:'显示名后缀样式；同时需保证与 NAS 上字面已有的同名文件夹不冲突（used 集合避让）。', type:'select', options:[['Videos (vol1)','paren'],['Videos · vol1','dot'],['Videos [卷1]','bracket']], def:'paren', exist:'new', effect:'重载扩展', apps:'fnnas',
+    code:'disambiguateRoot 命名拼接处（当前写死 " (\(vol))"）', note:'新增能力：把后缀模板提取为格式化函数，并让 createItem 幂等保护逻辑（查 c.list 已有项）使用同一命名函数，避免误建带后缀目录。' },
+  { tab:'mount', key:'mount.trashEnabled', label:'删除文件时移入 NAS 回收站', sub:'Finder 删除操作映射为移入 NAS 回收站（file.rm moveToTrashbin=true）。关闭则直接物理删除（高风险，需二次确认）。', type:'toggle', def:true, exist:'existing', effect:'即时', apps:'both',
+    code:'FnOS: FileProviderExtension.swift:646,753 moveToTrashbin / Quark: deleteItem RPC', note:'FnNAS 必须保持显式注册废纸篓容器（.trashContainer）才会出现删除入口。关闭开关时在 UI 弹出 NSAlert 警示“不可恢复”，不静默物理删除。' },
+  { tab:'mount', key:'mount.restoreTrashSuffix', label:'回收站还原自动恢复原文件名', sub:'服务端回收站会追加 .~#N 去重后缀，移回原目录时自动剥离后缀，避免文件名残留乱码。', type:'toggle', def:true, exist:'existing', effect:'即时', apps:'fnnas',
+    code:'FileProviderExtension.swift:356 range(of: "\\.~#\\d+$")', note:'现有硬编码还原行为开放为开关（默认开）。' },
+  { tab:'mount', key:'mount.ignoreMetadata', label:'忽略 macOS 元数据文件（._ / .DS_Store）', sub:'减少 Finder 写入产生的 AppleDouble 隐藏文件，避免上传协议开销与误传根目录污染。', type:'toggle', def:true, exist:'new', effect:'即时', apps:'both',
+    code:'FileProviderExtension.swift createItem / modifyItem 入口过滤', note:'新增轻量过滤逻辑：仅跳过系统自动生成的 ._*/.DS_Store 创建请求（不向 NAS 落盘但本地维持占位或静默成功），避免历史“根目录误传 ._ 文件”问题。' },
+
+  // ---------- 传输与流式 ----------
+  { tab:'transfer', key:'transfer.partialMin', label:'分片最小预取量', sub:'播放器读取一小段时实际拉取的最少字节数。增大可减少小碎请求，减小可加快首帧起播与随机 seek。', type:'select', options:[['1 MB','1'],['2 MB（默认）','2'],['4 MB','4'],['8 MB','8']], def:'2', exist:'existing', effect:'即时', apps:'both',
+    code:'FileProviderExtension.swift FnOS:1136 / Quark:1433 max(minLen, 2MB)', note:'纯常量参数化，单位为 MB。系统请求的 range.length 大于该值时仍以系统请求为准。' },
+  { tab:'transfer', key:'transfer.partialMax', label:'单次分片拉取上限', sub:'单次 HTTP Range 请求的最大字节跨度（含对齐放大）。上限过大会让 seek 白白多拉后续内容。', type:'select', options:[['16 MB','16'],['32 MB','32'],['64 MB（默认）','64'],['128 MB','128']], def:'64', exist:'existing', effect:'即时', apps:'both',
+    code:'FileProviderExtension.swift FnOS:1149 / Quark:1437 max(alignedStart + 64MB, ...)', note:'纯常量参数化。注：两端仍严格按系统 alignment 对齐末端，防止非对齐长度被判非法而重试。' },
+  { tab:'transfer', key:'transfer.partialTimeout', label:'分片拉取请求超时', sub:'单次 Range 下载无数据返回的超时阈值；超时后取消底层 URLSession 任务并交还系统重试。', type:'select', options:[['20 秒','20'],['30 秒（默认）','30'],['60 秒','60']], def:'30', exist:'existing', effect:'即时', apps:'both',
+    code:'Quark FileProviderExtension.swift:1114 =30 / FnOS downloadRange session', note:'超时与 cancelRequest 进度取消联动：取消错误必须翻译成 NSUserCancelledError（NSCocoaErrorDomain），不能原样回传 CancellationError（会弹“无法与帮助程序通信”）。' },
+  { tab:'transfer', key:'transfer.partialRetries', label:'分片拉取自动重试次数', sub:'遇到网络闪断或 5xx 时的扩展内重试次数；用户主动取消或尺寸校验失败不触发盲目重试。', type:'select', options:[['不重试','0'],['3 次（默认）','3'],['5 次','5']], def:'3', exist:'new', effect:'即时', apps:'both',
+    code:'fetchPartialContents 内 downloadRange / downloadOriginal 包装层', note:'新增：带指数退避（0.5s/1.5s/3s）与 cancellationHandler 检查，重试耗尽后回传 NSFileProviderErrorDomain 错误（绝不回传自定义 Error domain，避免 Cocoa 4101 与系统节流）。' },
+
+  { tab:'transfer', key:'transfer.uploadChunk', label:'上传分块大小', sub:'遵循「临时路径首块 + 最终路径续传」协议（临时块写错路径会 404）。分块越大吞吐越高，失败重传代价越大。', type:'select', options:[['4 MB','4'],['8 MB','8'],['10 MB（默认）','10'],['16 MB','16'],['32 MB','32']], def:'10', exist:'existing', effect:'即时', apps:'fnnas',
+    code:'sources/Shared/FnOSClient.swift:529 chunkSize = 10 * 1024 * 1024', note:'纯常量参数化，首块与续传共用同一 chunkSize 边界即可兼容现有 uploadChunk 实现。' },
+  { tab:'transfer', key:'transfer.serverPartSize', label:'优先使用服务端分块大小（part_size）', sub:'上传预创建接口 preupload 返回 part_size 时以服务端为准（当前默认 8MB），保证分片校验规则一致。', type:'toggle', def:true, exist:'existing', effect:'即时', apps:'quark',
+    code:'sources/Shared/QuarkClient.swift:398 preMeta["part_size"] ?? 8MB', note:'现有行为（服务端优先、8MB 兜底）开放为开关；关闭时下方使用本地指定分块大小。' },
+  { tab:'transfer', key:'transfer.localPartSize', label:'本地回退分块大小', sub:'服务端未下发 part_size（或关闭上方开关）时使用的上传分块大小。', type:'select', options:[['4 MB','4'],['8 MB（默认）','8'],['16 MB','16']], def:'8', exist:'new', effect:'即时', apps:'quark',
+    code:'QuarkClient.swift:398 `?? 8 << 20` 兜底值参数化', note:'把 `8 << 20` 兜底值开放为可配置项。' },
+
+  { tab:'transfer', key:'transfer.dlConcurrency', label:'整文件下载并发连接数', sub:'用于 cp 复制、非原地打开等整文件物化场景。分块稀疏并发写入，带 401/403/412 换链重试与首 64B 嗅探。', type:'slider', min:1, max:8, unit:' 并发', def:4, exist:'existing', effect:'即时', apps:'quark',
+    code:'QuarkProvider sources/Extension/FileProviderExtension.swift:1305 min(4, ...)', note:'当前写死 4 并发 × 8MB 分块。注意：TV CDN 总带宽存在上限（且不带 Range 的 GET 会被压到 ~87KB/s），并发调到 8 主要改善多段调度稳定性，不保证线性翻倍。' },
+  { tab:'transfer', key:'transfer.dlChunkSize', label:'整文件下载分块大小', sub:'整文件物化时每个并发 Worker 处理的 Range 块大小。', type:'select', options:[['4 MB','4'],['8 MB（默认）','8'],['16 MB','16']], def:'8', exist:'existing', effect:'即时', apps:'quark',
+    code:'QuarkProvider sources/Extension/FileProviderExtension.swift:1301 chunkSize = 8MB', note:'纯常量参数化，FullDownloadState 初始化传入即可。' },
+
+  { tab:'transfer', key:'transfer.inPlace', label:'双击视频原地流式播放（回环代理接管）', sub:'声明 LSSupportsOpeningFilesInPlace 并由宿主将 file:// 转为 127.0.0.1 HTTP Range 地址交给播放器，只触发 fetchPartialContents，避免系统先下完 15GB 整文件（content:snap）。', type:'toggle', defFn:false, defQ:true, existFn:'new', existQ:'existing', effect:'重建域', apps:'both',
+    code:'Quark Host Info.plist:31 + LoopbackStreamServer (main.swift:856) / openInPlaceLocalVideos', note:'【多账号】回环服务器 LoopbackStreamServer 全局单实例即可：它只按挂载文件本地路径 pread，内核 fileproviderd 会自动路由到所属域的扩展实例。只需保证该域实例从本账号 AccountContext 取 TV Token/Range 拉流。' },
+  { tab:'transfer', key:'transfer.playerOrder', label:'原地播放调用的播放器顺序', sub:'统一走二进制直启（argv 传 HTTP URL）绕过 LaunchServices 预物化；找不到外部播放器时回退内置 AVPlayer。', type:'select', options:[['自动（IINA → VLC → 内置）','auto'],['优先 IINA（回退内置）','iina'],['优先 VLC（回退内置）','vlc'],['仅内置 AVPlayer（适合 MP4）','builtin']], def:'auto', existFn:'new', existQ:'existing', effect:'即时', apps:'both',
+    code:'Quark main.swift:450 openDirectExternalPlayer（当前固定 IINA→VLC→AVPlayer）', note:'夸克为现有硬编码顺序参数化；飞牛随原地播放接管一并新增。说明：MKV/AVI 内置 AVPlayer 不支持解封装，选「仅内置」时对 MKV 仍自动回退 IINA/VLC 并提示。' },
+  { tab:'transfer', key:'transfer.loopbackChunk', label:'回环代理单次发送块大小', sub:'LoopbackStreamServer 每次 pread 后写入 socket 的块大小。串行改并发队列已解决多连接饿死，块大小影响 pread 回调粒度。', type:'select', options:[['256 KB','256'],['512 KB（默认）','512'],['1 MB','1024']], def:'512', existFn:'new', existQ:'existing', effect:'即时', apps:'both',
+    code:'Quark main.swift:993 chunkSize = 512 * 1024（SO_NOSIGPIPE + Connection: close）', note:'夸克现有常量参数化；飞牛新增复用。保持每连接独立 open/pread/close fd 的设计不变。' },
+
+  // ---------- 缩略图与预览 ----------
+  { tab:'preview', key:'preview.thumbOrder', label:'图片缩略图清晰度优先级', sub:'NAS /thumb/getIcon 部分档位常 404，按顺序自动回退并记忆成功档位；下载结果做图片魔数校验防拿到错误页。', type:'select', options:[['清晰优先（big → medium → small → list）','clear'],['均衡（medium → small → big → list）','balanced'],['省流优先（list → small → medium → big）','save']], def:'clear', exist:'existing', effect:'即时', apps:'fnnas',
+    code:'FnOS FileProviderExtension.swift:963-967 ordered = [...]', note:'现有数组写死：非 list 默认 ["big","medium","small","list"]。开放三种预设顺序（数组映射），同时保留失败档位缓存避免重复 404。' },
+  { tab:'preview', key:'preview.thumbSourceQ', label:'默认缩略图档位', sub:'TV method=list 内嵌 URL（自带 auth_key，无需 Cookie）。大图标优先尝试高清预览图，小图标可优先轻量图。', type:'select', options:[['高清预览图优先（约 640px）','hd'],['轻量快速图优先（约 400px）','fast']], def:'hd', exist:'existing', effect:'即时', apps:'quark',
+    code:'QuarkTVClient.swift QuarkTVFile.thumbnailURL / bigThumbnailURL / remoteThumbnail', note:'现有使用 TV thumbnail_url/big_thumbnail_url（已不再依赖过期的 Web Cookie 缩略图链）。此处开放档位优先顺序。' },
+  { tab:'preview', key:'preview.thumbListTTL', label:'TV 目录缩略图索引缓存时长', sub:'按父目录缓存 fid → 缩略图 URL 映射，避免每次拉图标都重新列目录；链接过期（401/403）时立即失效重列。', type:'select', options:[['5 分钟','5'],['10 分钟（默认）','10'],['30 分钟','30'],['60 分钟','60']], def:'10', exist:'existing', effect:'即时', apps:'quark',
+    code:'Quark FileProviderExtension.swift:1138 thumbDirCache < 600s', note:'当前写死 600 秒，开放为分钟下拉。保留遇 401/403 立即重列目录刷新的逻辑（auth_key 约 3h 过期）。' },
+  { tab:'preview', key:'preview.localDocThumb', label:'本地生成文档缩略图大小上限', sub:'PDF / Office / 文本等 NAS 无服务端缩略图的类型，下载后用 QLThumbnailGenerator 本地生成封面；超过上限则只显示类型图标。', type:'select', options:[['32 MB','32'],['64 MB（默认）','64'],['128 MB','128'],['关闭本地文档缩略图','0']], def:'64', exist:'existing', effect:'即时', apps:'both',
+    code:'FnOS:1042 / Quark:754 private static let localThumbMaxSize = 64MB', note:'纯常量参数化（含 0 表示关闭）。本地生成依赖完整文件读取，上限不宜盲目调大，UI 提示 >128MB 会明显消耗带宽与磁盘缓存。' },
+  { tab:'preview', key:'preview.thumbMemCache', label:'缩略图内存缓存容量', sub:'NSCache 内存缓存上限（仅驻留扩展进程内存，关闭自动释放）。', type:'select', options:[['50 MB','50'],['100 MB（默认）','100'],['200 MB','200']], def:'100', exist:'new', effect:'即时', apps:'both',
+    code:'QuarkPartialFetcher NSCache（countLimit/totalCostLimit 参数化）；FnNAS 同步引入同级缓存', note:'新增轻量 NSCache totalCostLimit 统一管理。下方「清空缩略图缓存」按钮同时清理 NSCache 并递增 itemVersion 前缀（如 g3→g4）强制刷新 Finder 负缓存。' },
+
+  { tab:'preview', key:'preview.serviceQuality', label:'右键「预览播放」清晰度策略', sub:'右键菜单 → 服务 →「QuarkPan：预览播放」播放 TV 转码流时的档位选择方式（区别于挂载盘内原文件双击播放）。', type:'select', options:[['每次弹出清晰度选择框（默认）','ask'],['自动选最高画质 MP4（非 HLS）','mp4'],['优先 1080p（无则回退最高 MP4）','1080']], def:'ask', exist:'existing', effect:'即时', apps:'quark',
+    code:'Quark Host main.swift:292 pickQuality(NSAlert) / :764 playVideo(首个非 HLS)', note:'将现有两套行为统一为策略选择：ask 对应现 pickQuality 弹窗；mp4 对应现内置 playVideo 逻辑。' },
+  { tab:'preview', key:'preview.includeHLS', label:'清晰度列表包含 HLS (m3u8) 流', sub:'部分影片 TV 转码返回 m3u8 切片流，勾选后显示在下拉/弹窗列表中并标注 (m3u8)。', type:'toggle', def:true, exist:'existing', effect:'即时', apps:'quark',
+    code:'Quark Host main.swift:305 if s.isHLS { title += " (m3u8)" }', note:'现有列表包含 isHLS 项，增加过滤开关；playVideo 自动选档时始终优先非 HLS mp4（支持 seek）。' },
+
+  // ---------- 高级与维护 ----------
+  { tab:'advanced', key:'adv.spotlightNoMat', label:'阻止 Spotlight 后台索引拉取整文件', sub:'向扩展 Defaults 写入 NSFileProviderExtensionNonMaterializingProcessNames（mdworker_shared / mdworker / mds），防止系统索引器触发 content:snap 整文件下载。', type:'toggle', def:true, exist:'existing', effect:'重载扩展', apps:'both',
+    code:'defaults write <bundle> NSFileProviderExtensionNonMaterializingProcessNames（夸克已用实践）', note:'【多账号】NSFileProviderExtensionNonMaterializingProcessNames 按扩展 bundle 生效，属于全局设置（移入「通用设置」），写入一次对所有账号域同时生效。' },
+  { tab:'advanced', key:'adv.nonMatExtra', label:'额外免物化进程白名单', sub:'逗号分隔的进程名（可执行文件名），追加到上述名单。注意：不能替代播放器原地播放开关。', type:'text', def:'', exist:'new', effect:'重载扩展', apps:'both',
+    code:'NSFileProviderExtensionNonMaterializingProcessNames 数组拼接', note:'新增便捷输入项。UI 附警示：QuickTime 等 GUI 播放器不在名单内强行添加可能导致无法打开，主防线仍是回环代理接管。' },
+  { tab:'advanced', key:'adv.healThreshold', label:'异常小文件尺寸自愈阈值', sub:'小于该体积的非目录文件在拉取前预检服务端真实大小，防止 NAS 错误页（736B）把系统 documentSize 钉死。', type:'select', options:[['1 KB（默认）','1'],['4 KB','4'],['关闭自动预检','0']], def:'1', exist:'existing', effect:'即时', apps:'both',
+    code:'FnOS FileProviderExtension.swift:406,476 `it.byteSize < 1024` / healStaleSize', note:'当前 <1KB 且 60s 节流写死。开放阈值（0 关闭）与下方节流间隔；保留 placeholder（size=0 + epoch 1970）绝不直接回传系统的底线逻辑。' },
+  { tab:'advanced', key:'adv.healCooldown', label:'尺寸预检节流间隔', sub:'同一文件两次尺寸自愈预检之间的最小间隔，避免频繁访问 NAS/TV 接口。', type:'select', options:[['30 秒','30'],['60 秒（默认）','60'],['300 秒','300']], def:'60', exist:'existing', effect:'即时', apps:'both',
+    code:'FileProviderExtension.swift healStaleSize 60s throttle', note:'现有 60s 节流常量参数化。已钉死为 736B 且 0..735 已进系统本地缓存的存量条目仍需驱逐或重建域（UI 附提示）。' },
+  { tab:'advanced', key:'adv.idleExit', label:'后台服务空闲自动退出', sub:'右键「取消下载/预览播放」等服务静默拉起宿主（无窗口后台模式）后，空闲多久自动退出进程。', type:'select', options:[['1 分钟','1'],['5 分钟（默认）','5'],['15 分钟','15'],['30 分钟','30'],['永不自动退出','0']], def:'5', exist:'existing', effect:'即时', apps:'both',
+    code:'Host main.swift FnOS:372 / Quark:369 resetIdleExitTimer (300s Timer)', note:'当前写死 300s。参数化为秒/分钟枚举；预览播放或取消在途下载进行中始终自动暂停计时（沿用 cancelIdleExitTimer 逻辑）。' },
+  { tab:'advanced', key:'adv.logLevel', label:'扩展运行日志详细度', sub:'标准级别记录连接、错误与分片拉取起止；调试级别额外记录每次 Range 偏移、耗时与缩略图回退过程。', type:'select', options:[['仅错误','error'],['标准（默认）','info'],['调试（verbose）','debug']], def:'info', exist:'new', effect:'即时', apps:'both',
+    code:'OSLog (Self.log) 自定义 Logger 封装过滤级别，写入扩展容器 logs/provider.log', note:'新增轻量日志文件落盘（带 5MB × 3 滚动截断），配合右侧「导出诊断日志」一键打包 config 脱敏摘要 + 最近日志，避免用户去 Console.app 过滤 subsystem。' }
+];
+
+/* ===================== 状态 ===================== */
+const GLOBAL_KEYS = ['transfer.playerOrder','transfer.loopbackChunk','adv.spotlightNoMat','adv.nonMatExtra','adv.idleExit','adv.logLevel'];
+
+const DEFAULT_ACCOUNTS = {
+  fnnas: [
+    { id: 'fn-home', label: '家里 NAS', host: '192.168.31.10', port: '5667', user: 'admin', displayName: '飞牛NAS (192.168.31.10)', domainId: 'com.guobin.fnnas.192.168.31.10.admin', status: 'online', enabled: true, legacy: true, sub: 'admin@192.168.31.10' },
+    { id: 'fn-studio', label: '工作室 NAS', host: '10.20.0.8', port: '5667', user: 'dev', displayName: '飞牛NAS - 工作室', domainId: 'com.guobin.fnnas.acct.9f2c8a104b3e4a12', status: 'online', enabled: true, legacy: false, sub: 'dev@10.20.0.8' },
+    { id: 'fn-media', label: '影音共享号', host: '192.168.31.10', port: '5667', user: 'media', displayName: '飞牛NAS - media', domainId: 'com.guobin.fnnas.acct.3b71e55c901d4f88', status: 'warn', enabled: true, legacy: false, sub: 'media · 会话重登中' }
+  ],
+  quark: [
+    { id: 'qk-main', label: '主号', displayName: '夸克网盘', domainId: 'com.guobin.quarkpan.main', status: 'online', enabled: true, legacy: true, cookieExpired: true, sub: 'Cookie 过期 · TV 正常' },
+    { id: 'qk-bak', label: '资源备用号', displayName: '夸克网盘 - 备用号', domainId: 'com.guobin.quarkpan.acct.7c4e91a2d8114b02', status: 'online', enabled: true, legacy: false, cookieExpired: false, sub: 'TV Token 有效' },
+    { id: 'qk-mini', label: '观影小号', displayName: '夸克网盘 - 小号', domainId: 'com.guobin.quarkpan.acct.2d18f47b6c9a4031', status: 'warn', enabled: true, legacy: false, cookieExpired: false, noTV: true, sub: '待扫码授权 TV' }
+  ]
+};
+
+const state = {
+  app: 'fnnas',
+  tab: 'account',
+  page: 'accountTab', // accountTab | accountsManage | global
+  accounts: JSON.parse(JSON.stringify(DEFAULT_ACCOUNTS)),
+  activeAcct: { fnnas: 'fn-home', quark: 'qk-main' },
+  acctVals: { fnnas: {}, quark: {} },
+  mode: 'design',
+  tableFilter: 'all',
+  values: { fnnas: {}, quark: {} },
+  dirty: { fnnas: new Set(), quark: new Set() },
+  drawerOpen: false,
+  focusAnnoKey: null
+};
+
+function curAcct() {
+  const list = state.accounts[state.app];
+  return list.find(a => a.id === state.activeAcct[state.app]) || list[0];
+}
+function isGlobalKey(k) { return GLOBAL_KEYS.includes(k); }
+function getVal(key) {
+  if (isGlobalKey(key)) return state.values[state.app][key];
+  const a = curAcct();
+  if (state.app === 'fnnas') {
+    const store = state.acctVals[state.app][a.id] || {};
+    if (key === 'conn.host' && !('conn.host' in store)) return a.host;
+    if (key === 'conn.port' && !('conn.port' in store)) return a.port;
+    if (key === 'conn.username' && !('conn.username' in store)) return a.user;
+    if (key === 'mount.displayName' && !('mount.displayName' in store)) return a.displayName;
+  } else if (key === 'mount.displayNameQ') {
+    const store = state.acctVals[state.app][a.id] || {};
+    if (!('mount.displayNameQ' in store)) return a.displayName;
+  }
+  const id = curAcct().id;
+  if (state.acctVals[state.app][id] && key in state.acctVals[state.app][id]) return state.acctVals[state.app][id][key];
+  return state.values[state.app][key];
+}
+function setVal(key, val) {
+  if (isGlobalKey(key)) { state.values[state.app][key] = val; return; }
+  const id = curAcct().id;
+  if (!state.acctVals[state.app][id]) state.acctVals[state.app][id] = {};
+  state.acctVals[state.app][id][key] = val;
+  // 同步账号卡片字段以便侧边栏实时联动
+  const a = curAcct();
+  if (key === 'conn.host' && state.app === 'fnnas') { a.host = val; a.sub = a.user + '@' + val; }
+  if (key === 'conn.port' && state.app === 'fnnas') a.port = val;
+  if (key === 'conn.username' && state.app === 'fnnas') { a.user = val; a.sub = val + '@' + a.host; }
+  if ((key === 'mount.displayName' || key === 'mount.displayNameQ') && val.trim()) a.displayName = val;
+}
+
+function initDefaults() {
+  for (const app of ['fnnas', 'quark']) {
+    for (const s of SETTINGS) {
+      let d = s.def;
+      if (app === 'fnnas' && s.defFn !== undefined) d = s.defFn;
+      if (app === 'quark' && s.defQ !== undefined) d = s.defQ;
+      state.values[app][s.key] = d;
+    }
+  }
+  state.values.fnnas['conn.port'] = '5667';
+}
+initDefaults();
+
+function appMeta(app = state.app) {
+  if (app === 'fnnas') {
+    return {
+      name: '飞牛 NAS', fullTitle: '飞牛 NAS 设置', brandBg: 'linear-gradient(135deg,#2b8cff,#1656d8)',
+      accent: '#1d6ff2', accentSoft: 'rgba(29,111,242,0.12)',
+      logo: ICONS.fnnasLogo,
+      mount: '~/Library/CloudStorage/飞牛NAS (192.168.31.10)',
+      domainId: 'com.guobin.fnnas.192.168.31.10.admin',
+      sideStatusTitle: '已连接 · 域已挂载', sideStatusDot: 'green'
+    };
+  }
+  return {
+    name: '夸克网盘', fullTitle: '夸克网盘 设置', brandBg: 'linear-gradient(135deg,#22c1dc,#0b7fab)',
+    accent: '#0891b2', accentSoft: 'rgba(8,145,178,0.12)',
+    logo: ICONS.quarkLogo,
+    mount: '~/Library/CloudStorage/夸克网盘',
+    domainId: 'com.guobin.quarkpan.main',
+    sideStatusTitle: '已连接 · 域已挂载', sideStatusDot: 'green'
+  };
+}
+
+function tabFor(app, tabId) {
+  const t = TABS.find(x => x.id === tabId);
+  return { ...t, desc: app === 'fnnas' ? t.descFn : t.descQ };
+}
+
+function settingsFor(app, tabId) {
+  return SETTINGS.filter(s => s.tab === tabId && (s.apps === 'both' || s.apps === app) && !isGlobalKey(s.key));
+}
+
+function existFor(s, app) { return app === 'fnnas' ? (s.existFn || s.exist) : (s.existQ || s.exist); }
+
+function effectClass(e) {
+  if (e === '即时') return 'fx-instant';
+  if (e === '重载扩展') return 'fx-reload';
+  return 'fx-domain';
+}
+
+/* ===================== 渲染窗口 ===================== */
+function renderSidebar() {
+  const m = appMeta();
+  document.getElementById('macWindow').style.setProperty('--accent', m.accent);
+  document.getElementById('macWindow').style.setProperty('--accent-soft', m.accentSoft);
+  document.getElementById('winTitle').textContent = m.fullTitle;
+  document.getElementById('brandIcon').style.background = 'transparent';
+  document.getElementById('brandIcon').style.boxShadow = '0 2px 6px rgba(0,0,0,0.14)';
+  document.getElementById('brandIcon').innerHTML = m.logo;
+  document.getElementById('brandName').textContent = m.name;
+  const accts = state.accounts[state.app];
+  const activeId = curAcct().id;
+  document.getElementById('sideAcctLabel').textContent = `账号（${accts.length}）`;
+  document.getElementById('sideAccounts').innerHTML = accts.map(a => {
+    const dotColor = !a.enabled ? 'rgba(120,120,128,0.4)' : (a.status === 'online' ? '#28c840' : '#ffae00');
+    const sel = state.page === 'accountTab' && a.id === activeId;
+    return `<div class="side-acct ${sel ? 'active' : ''}" onclick="selectAccount('${a.id}')" title="挂载目录：${escapeHtml(a.displayName)}">
+      <div class="acct-avatar">${escapeHtml(a.label.slice(0,1))}</div>
+      <div style="flex:1;min-width:0;">
+        <div class="acct-title-line">${escapeHtml(a.label)}</div>
+        <div class="acct-sub-line">${escapeHtml(a.sub || a.displayName)}</div>
+      </div>
+      <span class="dot" style="background:${dotColor};width:6px;height:6px;flex:0 0 6px;"></span>
+    </div>`;
+  }).join('');
+  document.getElementById('sideItems').innerHTML = TABS.map(t => `
+    <div class="side-item ${state.page === 'accountTab' && t.id === state.tab ? 'active' : ''}" onclick="switchTab('${t.id}')">
+      ${ICONS[t.icon]}<span>${t.title}</span>
+    </div>`).join('');
+  document.getElementById('sideGlobalItems').innerHTML = `
+    <div class="side-item ${state.page === 'accountsManage' ? 'active' : ''}" onclick="switchSpecialPage('accountsManage')">
+      ${ICONS.person}<span>账号管理</span>
+    </div>
+    <div class="side-item ${state.page === 'global' ? 'active' : ''}" onclick="switchSpecialPage('global')">
+      ${ICONS.gear}<span>通用设置</span>
+    </div>`;
+  const mountCount = accts.filter(a => a.enabled).length;
+  document.getElementById('sideStatus').innerHTML = `
+    <div class="status-line"><span class="dot green"></span>已挂载 ${mountCount} 个独立域</div>
+    <div class="side-mount">~/Library/CloudStorage/<br>各账号挂载互不影响</div>
+    <button class="side-open-btn" onclick="openSheet('addAccount')">＋ 添加新账号</button>`;
+}
+
+function renderPendingBanner() {
+  const dirty = state.dirty[state.app];
+  const slot = document.getElementById('pendingSlot');
+  if (dirty.size === 0) { slot.innerHTML = ''; return; }
+  let maxEffect = '重载扩展';
+  for (const k of dirty) {
+    const s = SETTINGS.find(x => x.key === k);
+    if (s && s.effect === '重建域') maxEffect = '重建域';
+  }
+  const label = maxEffect === '重建域' ? '重新注册域生效' : '重载扩展生效';
+  slot.innerHTML = `
+    <div class="pending-banner">
+      <span>⚠️</span>
+      <span class="grow">有 ${dirty.size} 项已修改的配置需要${label}才能完全应用（其余已热生效）。</span>
+      <button class="mini-btn" onclick="clearDirty()">暂不</button>
+      <button class="mini-btn primary" onclick="${maxEffect === '重建域' ? "openSheet('reset')" : "reloadExtension()"}">立即${label}</button>
+    </div>`;
+}
+
+function clearDirty() { state.dirty[state.app].clear(); renderPendingBanner(); showToast('已保留待生效标记，稍后可在「高级与维护」手动重载'); }
+function reloadExtension() { state.dirty[state.app].clear(); renderPendingBanner(); showToast('已通知扩展重载配置（vnode 通知 + 重挂 watcher）'); }
+
+function renderPane() {
+  renderSidebar();
+  if (state.page === 'accountsManage') { renderAccountsManagePage(); renderPendingBanner(); return; }
+  if (state.page === 'global') { renderGlobalPage(); renderPendingBanner(); return; }
+  const acct = curAcct();
+  const t = tabFor(state.app, state.tab);
+  document.getElementById('paneTitle').innerHTML = `${t.title} <span class="scope-chip" style="vertical-align:middle;margin-left:6px;">${escapeHtml(acct.label)}</span>`;
+  document.getElementById('paneDesc').textContent = t.desc;
+
+  // 账户 tab 的状态卡 + 专属块
+  let html = `<div class="card" style="padding:9px 14px;margin-bottom:12px;display:flex;align-items:center;justify-content:space-between;gap:12px;background:rgba(120,120,128,0.05);">
+    <div style="font-size:11.5px;color:var(--text-2);">本页配置仅作用于账号 <b style="color:var(--text)">${escapeHtml(acct.label)}</b>（域 <code>${acct.domainId}</code>）。通用参数请前往左侧「通用设置」。</div>
+    <button class="mini-btn" onclick="switchSpecialPage('accountsManage')">切换/管理账号</button>
+  </div>`;
+  if (state.tab === 'account') html += renderAccountHero();
+  if (state.tab === 'mount' && state.app === 'fnnas') { /* disambiguation preview placed inline */ }
+
+  const groups = groupFor(state.app, state.tab);
+  const list = settingsFor(state.app, state.tab);
+  const assigned = new Set();
+  const ordered = [];
+
+  for (const g of groups) {
+    const items = list.filter(s => (g.keys || []).includes(s.key));
+    items.forEach(s => { assigned.add(s.key); ordered.push(s); });
+    if (g.type === 'custom-cookie-status') {
+      html += `<div class="group-label">凭证与授权状态</div>` + renderQuarkAuthStatus();
+      continue;
+    }
+    if (!items.length && !g.extra) continue;
+    html += `<div class="group-label"><span>${g.title}</span>${g.hint ? `<span style="font-weight:400;color:var(--text-3)">${g.hint}</span>` : ''}</div>`;
+    html += `<div class="card ${g.danger ? 'danger-card' : ''}">`;
+    for (const s of items) {
+      html += renderRow(s, ordered.indexOf(s) + 1);
+    }
+    html += `</div>`;
+    if (g.extra) html += g.extra();
+  }
+
+  // 未显式分组的兜底
+  const rest = list.filter(s => !assigned.has(s.key));
+  if (rest.length) {
+    ordered.push(...rest);
+    html += `<div class="group-label"><span>其他</span></div><div class="card">`;
+    rest.forEach(s => { html += renderRow(s, ordered.indexOf(s) + 1); });
+    html += `</div>`;
+  }
+  state.pageOrdered = ordered;
+
+  if (state.tab === 'advanced') {
+    html += renderDangerZone();
+  }
+
+  document.getElementById('paneContent').innerHTML = html;
+  renderPendingBanner();
+  document.getElementById('openAnnoBtn').textContent = `本页参数落点（${ordered.length}）`;
+  document.getElementById('openAnnoBtn').style.display = ordered.length ? '' : 'none';
+  if (state.drawerOpen) renderDrawer();
+}
+
+function groupFor(app, tab) {
+  if (tab === 'account') {
+    if (app === 'fnnas') return [
+      { title: '服务器与登录凭证', keys: ['conn.host','conn.port','conn.username','conn.password'], extra: () => `
+        <div style="margin-top:10px;display:flex;gap:9px;">
+          <button class="btn primary" onclick="simulateConnect(this)">连接并启用 Finder 集成</button>
+          <button class="btn" onclick="showToast('已发送登录测试请求（模拟）')">测试连接</button>
+        </div>` },
+      { title: '网络与会话保活', keys: ['conn.autoRelogin','conn.requestTimeout','conn.wsTimeout'] }
+    ];
+    return [
+      { type: 'custom-cookie-status', keys: [] },
+      { title: '网页 Cookie（Web 接口通道）', keys: ['conn.webCookie'] },
+      { title: '网络与会话保活', keys: ['conn.autoRelogin','conn.requestTimeout'] }
+    ];
+  }
+  if (tab === 'mount') {
+    if (app === 'fnnas') return [
+      { title: 'Finder 域与侧边栏', keys: ['mount.enabled','mount.displayName'] },
+      { title: '多卷合并与命名', keys: ['mount.disambiguate','mount.disambiguateStyle'], extra: () => renderDisambigPreview() },
+      { title: '删除与写入过滤', keys: ['mount.trashEnabled','mount.restoreTrashSuffix','mount.ignoreMetadata'] }
+    ];
+    return [
+      { title: 'Finder 域与侧边栏', keys: ['mount.enabled','mount.displayNameQ'] },
+      { title: '删除与写入过滤', keys: ['mount.trashEnabled','mount.ignoreMetadata'], extra: () => `
+        <div class="callout info" style="margin-top:8px;">
+          <span>ⓘ</span><span>夸克挂载位于固定目录 <code>~/Library/CloudStorage/夸克网盘</code>。如需调整本地缓存磁盘占用，可在「传输与流式」末尾或「高级与维护」一键驱逐本地已下载分片。</span>
+        </div>` }
+    ];
+  }
+  if (tab === 'transfer') {
+    const partial = { title: '按需分片拉取（在线播放 / pread）', keys: ['transfer.partialMin','transfer.partialMax','transfer.partialTimeout','transfer.partialRetries'] };
+    const play = { title: '视频双击原地播放（本账号）', keys: ['transfer.inPlace'], extra: () => `
+      <div style="margin-top:9px;font-size:11.5px;color:var(--text-2);">全局播放器顺序与回环块大小已移至 <a href="javascript:switchSpecialPage('global')" style="color:var(--accent);text-decoration:none;">「通用设置」→</a>（对所有账号挂载生效）。</div>
+      <div class="callout warn" style="margin-top:8px;">
+        <span>⚠️</span><span>关闭「原地流式播放」后，QuickTime / IINA / VLC 均因未声明 <code>LSSupportsOpeningFilesInPlace</code> 而被 macOS 切入 <code>content:snap</code> 整文件快照：文件下完前播放器读不到字节，且中途取消可能触发约 <b>10 分钟</b> <code>fetch-content</code> 节流。</span>
+      </div>` };
+    if (app === 'fnnas') return [
+      partial,
+      { title: '上传协议参数', keys: ['transfer.uploadChunk'] },
+      play
+    ];
+    return [
+      partial,
+      { title: '整文件物化下载（拷贝到本地 / fetchContents）', keys: ['transfer.dlConcurrency','transfer.dlChunkSize'] },
+      { title: '上传协议参数', keys: ['transfer.serverPartSize','transfer.localPartSize'] },
+      play
+    ];
+  }
+  if (tab === 'preview') {
+    if (app === 'fnnas') return [
+      { title: 'NAS 原生缩略图（/thumb/getIcon）', keys: ['preview.thumbOrder'] },
+      { title: '本地文档封面与缓存', keys: ['preview.localDocThumb','preview.thumbMemCache'], extra: () => `
+        <div style="margin-top:10px;display:flex;gap:9px;">
+          <button class="btn" onclick="confirmClearThumbs()">清空缩略图缓存并刷新 Finder</button>
+          <button class="btn" onclick="showToast('测试通过：big 档位 12,480 B · JPEG 魔数 ff d8（模拟）')">测试缩略图接口</button>
+        </div>` }
+    ];
+    return [
+      { title: 'TV 通道缩略图（无需网页 Cookie）', keys: ['preview.thumbSourceQ','preview.thumbListTTL'] },
+      { title: '本地文档封面与缓存', keys: ['preview.localDocThumb','preview.thumbMemCache'], extra: () => `
+        <div style="margin-top:10px;display:flex;gap:9px;">
+          <button class="btn" onclick="confirmClearThumbs()">清空缩略图缓存并刷新 Finder</button>
+        </div>` },
+      { title: '右键「预览播放」服务（TV 转码流）', keys: ['preview.serviceQuality','preview.includeHLS'], extra: () => `
+        <div style="margin-top:10px;display:flex;align-items:center;gap:10px;">
+          <button class="btn" onclick="openSheet('quality')">预览清晰度选择弹窗效果</button>
+          <span style="font-size:11.5px;color:var(--text-3)">仅在上方策略为「每次弹出」时触发</span>
+        </div>` }
+    ];
+  }
+  if (tab === 'advanced') {
+    return [
+      { title: '元数据自愈（本账号）', keys: ['adv.healThreshold','adv.healCooldown'] },
+      { title: '本账号诊断与配置', extra: () => `
+        <div style="padding:12px 15px;">
+          <div style="font-size:11.5px;color:var(--text-2);margin-bottom:10px;">Spotlight 免物化、后台空闲退出与全局日志级别位于「通用设置」；日志按账号分文件存放于 <code>accounts/&lt;id&gt;/logs/provider.log</code>。</div>
+          <div style="display:flex;gap:9px;flex-wrap:wrap;">
+            <button class="btn" onclick="showToast('已导出当前账号诊断日志包（模拟）')">导出本账号诊断包</button>
+            <button class="btn" onclick="showToast('已打开 accounts/' + curAcct().id + '/ 目录（模拟）')">打开本账号数据目录</button>
+            <button class="btn" onclick="reloadExtension()">重载本账号扩展配置</button>
+          </div>
+        </div>` }
+    ];
+  }
+  return [];
+}
+
+function renderRow(s, num) {
+  const app = state.app;
+  const v = getVal(s.key);
+  const exist = existFor(s, app);
+  const tagHtml = `<span class="tag ${exist === 'new' ? 'new' : 'exist'}">${exist === 'new' ? '新增' : '现有'}</span>`;
+  const badge = `<span class="anno-badge" style="${document.getElementById('annoToggle').checked ? '' : 'display:none'}" onclick="event.stopPropagation();showAnnotation('${s.key}')">${num}</span>`;
+
+  let ctrl = '';
+  if (s.type === 'toggle') {
+    ctrl = `<div class="switch ${v ? 'on' : ''}" onclick="toggleVal('${s.key}')"></div>`;
+  } else if (s.type === 'select') {
+    const cur = s.options.find(o => o[1] === String(v)) || s.options[0];
+    ctrl = `<div class="popup-wrap" id="pw-${cssId(s.key)}">
+      <button class="popup-btn" onclick="toggleMenu(event,'${cssId(s.key)}')"><span class="lbl">${cur[0]}</span><span class="chev">▾</span></button>
+      <div class="popup-menu" id="pm-${cssId(s.key)}">
+        ${s.options.map(o => `<div class="popup-opt ${o[1]===cur[1]?'sel':''}" onclick="pickSelect(event,'${s.key}','${o[1]}')"><span class="check">✓</span><span>${o[0]}</span></div>`).join('')}
+      </div></div>`;
+  } else if (s.type === 'slider') {
+    ctrl = `<div class="slider-box"><input type="range" min="${s.min}" max="${s.max}" value="${v}" oninput="slideVal('${s.key}',this.value)" onchange="commitDirty('${s.key}',true)"><span class="val-pill" id="sv-${cssId(s.key)}">${v}${s.unit}</span></div>`;
+  } else if (s.type === 'text') {
+    ctrl = `<input class="text-input ${s.width==='small'?'small':''}" value="${escapeHtml(v)}" onchange="textVal('${s.key}',this.value)">`;
+  } else if (s.type === 'secret') {
+    ctrl = `<div style="display:flex;gap:6px;"><input class="text-input" type="password" value="realpassword123" onchange="textVal('${s.key}',this.value)"><button class="btn" onclick="toggleSecret(this)">显示</button></div>`;
+  } else if (s.type === 'cookie') {
+    ctrl = '';
+  }
+
+  let html = `<div class="row ${s.type === 'cookie' ? 'col' : ''}" id="row-${cssId(s.key)}">
+    <div class="row-main">
+      <div class="row-title">${s.label} ${tagHtml} ${badge}</div>
+      <div class="row-sub">${s.sub}</div>
+      ${s.key === 'conn.webCookie' ? `
+        <div class="text-area" style="display:flex;align-items:center;font-family:ui-monospace,Menlo,monospace;color:var(--text-2);">•••••••••••• __pus=eyJhbGciOi…（已隐藏，仅本账号独立存储） ••••••••••••</div>
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-top:8px;">
+          ${curAcct().cookieExpired ? '<span class="pill-status warn"><span class="dot amber" style="width:5px;height:5px;box-shadow:none"></span>网页 Cookie 已过期 · TV 链路不受影响</span>' : '<span class="pill-status ok"><span class="dot green" style="width:5px;height:5px;box-shadow:none"></span>Cookie 正常（本账号独立有效）</span>'}
+          <div style="display:flex;gap:8px;">
+            <button class="btn" onclick="showToast('已切换明文显示（模拟）')">显示</button>
+            <button class="btn" onclick="showToast('已从剪贴板粘贴新 Cookie')">粘贴</button>
+            <button class="btn primary" onclick="showToast('Cookie 已验证并保存，__pus 有效期已恢复（模拟）')">验证并保存</button>
+          </div>
+        </div>` : ''}
+    </div>
+    ${s.type === 'cookie' ? '' : `<div class="row-ctrl">${ctrl}</div>`}
+  </div>`;
+  return html;
+}
+
+function renderAccountHero() {
+  const app = state.app;
+  const a = curAcct();
+  if (app === 'fnnas') {
+    const ok = a.status === 'online';
+    return `<div class="card status-card">
+      <div class="status-icon">${ICONS.cloud}</div>
+      <div style="flex:1">
+        <div style="display:flex;align-items:center;gap:9px;flex-wrap:wrap;">
+          <span style="font-weight:700;font-size:14px;">${escapeHtml(a.host)}:${escapeHtml(a.port)}</span>
+          ${ok ? '<span class="pill-status ok"><span class="dot green" style="width:5px;height:5px;box-shadow:none"></span>在线</span>' : '<span class="pill-status warn"><span class="dot amber" style="width:5px;height:5px;box-shadow:none"></span>会话重连中</span>'}
+          ${a.legacy ? '<span class="tag exist" title="沿用升级前 domain identifier，避免挂载点失效">原默认域平滑迁移</span>' : ''}
+        </div>
+        <div class="kv-grid">
+          <div class="kv">挂载目录：<b>${escapeHtml(a.displayName)}</b></div>
+          <div class="kv">域标识：<b style="font-family:ui-monospace,monospace;font-size:10.5px;">${a.domainId}</b></div>
+        </div>
+        <div style="margin-top:9px;display:flex;align-items:center;gap:8px;font-size:12px;">
+          <span style="color:var(--text-2);">账号备注名：</span>
+          <input class="text-input" style="width:170px;padding:3px 7px;font-size:12px;" value="${escapeHtml(a.label)}" onchange="renameAccount(this.value)">
+        </div>
+      </div>
+    </div>`;
+  }
+  return `<div class="card status-card">
+    <div class="status-icon">${ICONS.cloud}</div>
+    <div style="flex:1">
+      <div style="display:flex;align-items:center;gap:9px;flex-wrap:wrap;">
+        <span style="font-weight:700;font-size:14px;">${escapeHtml(a.label)} · 独立双通道</span>
+        ${a.noTV ? '<span class="pill-status warn">TV 未授权</span>' : '<span class="pill-status ok">TV Token 有效</span>'}
+        ${a.cookieExpired ? '<span class="pill-status warn">Web Cookie 已过期</span>' : '<span class="pill-status ok">Web Cookie 正常</span>'}
+        ${a.legacy ? '<span class="tag exist">原默认域平滑迁移</span>' : ''}
+      </div>
+      <div class="kv-grid">
+        <div class="kv">挂载目录：<b>${escapeHtml(a.displayName)}</b></div>
+        <div class="kv">域标识：<b style="font-family:ui-monospace,monospace;font-size:10.5px;">${a.domainId}</b></div>
+      </div>
+      <div style="margin-top:9px;display:flex;align-items:center;gap:8px;font-size:12px;">
+        <span style="color:var(--text-2);">账号备注名：</span>
+        <input class="text-input" style="width:170px;padding:3px 7px;font-size:12px;" value="${escapeHtml(a.label)}" onchange="renameAccount(this.value)">
+      </div>
+    </div>
+  </div>`;
+}
+
+function renderAccountsManagePage() {
+  const accts = state.accounts[state.app];
+  document.getElementById('paneTitle').textContent = '账号管理';
+  document.getElementById('paneDesc').textContent = '一个网盘账号对应一个独立的 macOS File Provider 域（NSFileProviderDomain），在 Finder 侧边栏各自挂载为一个独立卷。';
+  document.getElementById('openAnnoBtn').style.display = 'none';
+  document.getElementById('dangerSlot').innerHTML = '';
+  document.getElementById('pendingSlot').innerHTML = '';
+  let html = `<div style="display:flex;gap:9px;margin-bottom:14px;align-items:center;">
+    <button class="btn primary" onclick="openSheet('addAccount')">＋ 添加${state.app === 'fnnas' ? ' NAS 账号' : '夸克账号'}</button>
+    <button class="btn" onclick="showToast('已并行测试全部 ' + state.accounts[state.app].length + ' 个账号连接（模拟）')">全部测试连接</button>
+    <span style="font-size:11.5px;color:var(--text-3);margin-left:4px;">支持同一网盘多个账号，或飞牛多台不同 NAS</span>
+  </div>`;
+  for (const a of accts) {
+    html += `<div class="card acct-manage-card">
+      <div class="acct-mc-head">
+        <div style="display:flex;align-items:center;gap:10px;">
+          <div class="acct-avatar" style="width:30px;height:30px;font-size:13px;">${escapeHtml(a.label.slice(0,1))}</div>
+          <div>
+            <div style="font-weight:700;font-size:14px;">${escapeHtml(a.label)} ${a.legacy ? '<span class="tag exist" style="margin-left:4px;">保留原挂载名</span>' : ''}</div>
+            <div style="font-size:11.5px;color:var(--text-2);margin-top:2px;">${state.app === 'fnnas' ? escapeHtml(a.user + ' @ ' + a.host + ':' + a.port) : (a.noTV ? 'TV 未授权 · 仅 Web 列表可用' : 'TV 已授权 · ' + (a.cookieExpired ? 'Web Cookie 过期' : 'Web Cookie 正常'))}</div>
+          </div>
+        </div>
+        <label style="display:flex;align-items:center;gap:8px;font-size:12px;color:var(--text-2);cursor:pointer;">
+          启用挂载 <div class="switch ${a.enabled ? 'on' : ''}" onclick="toggleAccountEnabled('${a.id}')"></div>
+        </label>
+      </div>
+      <div class="acct-mc-path">
+        挂载目录：<code>~/Library/CloudStorage/${escapeHtml(a.displayName)}</code><br>
+        域标识：<code>${a.domainId}</code>
+      </div>
+      <div class="acct-mc-actions">
+        <button class="btn primary" onclick="selectAccount('${a.id}')">编辑该账号设置</button>
+        <button class="btn" onclick="showToast('已在 Finder 中打开 ${escapeHtml(a.displayName)}（模拟）')">在 Finder 中显示</button>
+        <button class="btn danger" style="margin-left:auto;" onclick="openRemoveAccount('${a.id}')">移除账号…</button>
+      </div>
+    </div>`;
+  }
+  html += `<div class="group-label"><span>多账号隔离机制（设计约束）</span></div>
+    <div class="card" style="padding:13px 15px;font-size:12px;line-height:1.6;color:var(--text-2);">
+      <div>• <b style="color:var(--text)">扩展实例模型</b>：系统按域调用 <code>init(domain:)</code>，且同一进程可同时托管多个域实例（Apple SDK NSFileProviderReplicatedExtension.h）。所有账号状态封装进每实例持有的 <code>AccountContext</code>。</div>
+      <div>• <b style="color:var(--text)">存储隔离</b>：扩展容器改为 <code>accounts/&lt;accountID&gt;/account.json · itemmap.json · rootmap.json · tvstate.json</code>；废弃进程级单例 <code>ItemPathMap.shared</code>、<code>QuarkPartialFetcher.shared</code> 与固定 <code>config.json/tvstate.json</code>。</div>
+      <div>• <b style="color:var(--text)">挂载名唯一</b>：各账号 <code>displayName</code> 必须唯一（决定 CloudStorage 子目录名），新增账号强制查重。</div>
+      <div>• <b style="color:var(--text)">右键服务与 QuickLook</b>：取消下载/预览播放根据选中 URL 所属挂载名路由到对应账号队列与 Token；QuickLook 通过 <code>mountmap.json</code> 反查账号 TV Token。</div>
+    </div>`;
+  document.getElementById('paneContent').innerHTML = html;
+  renderPendingBanner();
+}
+
+function renderGlobalPage() {
+  document.getElementById('paneTitle').textContent = '通用设置';
+  document.getElementById('paneDesc').textContent = '对所有已添加账号统一生效的应用级设置（播放器调用、系统物化防护、后台驻留与日志）。';
+  document.getElementById('openAnnoBtn').style.display = 'none';
+  document.getElementById('dangerSlot').innerHTML = '';
+  const all = SETTINGS.filter(s => GLOBAL_KEYS.includes(s.key) && (s.apps === 'both' || s.apps === state.app));
+  state.pageOrdered = all;
+  state.globalOrdered = all;
+  let html = '';
+  const renderGroup = (title, keys) => {
+    const items = all.filter(s => keys.includes(s.key));
+    if (!items.length) return;
+    return `<div class="group-label"><span>${title}</span><span style="font-weight:400;color:var(--text-3)">全局生效</span></div><div class="card">` +
+      items.map(s => renderRow(s, all.indexOf(s) + 1)).join('') + `</div>`;
+  };
+  html += renderGroup('播放器与本地回环代理（宿主级）', ['transfer.playerOrder','transfer.loopbackChunk']);
+  html += renderGroup('系统物化防护与后台驻留', ['adv.spotlightNoMat','adv.nonMatExtra','adv.idleExit']);
+  html += renderGroup('日志与批量运维', ['adv.logLevel']);
+  html += `<div class="card" style="padding:12px 15px;margin-top:6px;">
+    <div style="font-weight:600;font-size:12.5px;margin-bottom:6px;">跨账号参数同步</div>
+    <div style="font-size:11.5px;color:var(--text-2);margin-bottom:10px;">当前选中账号为「<b>${escapeHtml(curAcct().label)}</b>」。可将其分片、上传与缩略图参数一键复制给其他所有账号（不改动各账号凭证与挂载名）。</div>
+    <div style="display:flex;gap:9px;">
+      <button class="btn" onclick="syncParamsToAll()">将当前账号参数同步到全部账号</button>
+      <button class="btn" onclick="showToast('已导出诊断日志包（含各账号分目录日志，凭证已脱敏）')">导出全部账号诊断包</button>
+    </div>
+  </div>`;
+  document.getElementById('paneContent').innerHTML = html;
+  renderPendingBanner();
+}
+
+function selectAccount(id) {
+  state.activeAcct[state.app] = id;
+  state.page = 'accountTab';
+  closeDrawer();
+  renderPane();
+}
+function switchSpecialPage(page) {
+  state.page = page;
+  closeDrawer();
+  document.getElementById('contentScroll').scrollTop = 0;
+  renderPane();
+}
+function renameAccount(v) {
+  const val = v.trim();
+  if (!val) return;
+  curAcct().label = val;
+  renderSidebar();
+  document.getElementById('paneTitle').querySelector('.scope-chip').textContent = val;
+}
+function toggleAccountEnabled(id) {
+  const a = state.accounts[state.app].find(x => x.id === id);
+  a.enabled = !a.enabled;
+  renderPane();
+  showToast(a.enabled ? `已重新挂载域 ${a.displayName}` : `已卸载域 ${a.displayName}（保留账号凭证，可在账号管理中恢复）`);
+}
+function openRemoveAccount(id) {
+  state.pendingRemoveAcctId = id;
+  openSheet('removeAccount');
+}
+function syncParamsToAll() {
+  const acctId = curAcct().id;
+  const src = state.acctVals[state.app][acctId] || {};
+  const merged = { ...state.values[state.app], ...src };
+  for (const a of state.accounts[state.app]) {
+    state.acctVals[state.app][a.id] = { ...merged };
+  }
+  showToast('已将该账号的分片/上传/缩略图参数同步到全部 ' + state.accounts[state.app].length + ' 个账号');
+}
+
+function renderQuarkAuthStatus() {
+  const a = curAcct();
+  const noTV = !!a.noTV;
+  return `<div class="card">
+    <div class="row">
+      <div class="row-main">
+        <div class="row-title">TV 原画通道授权（按账号隔离）</div>
+        <div class="row-sub">每个账号独立持有 refresh_token / access_token，持久化到 accounts/&lt;id&gt;/tvstate.json，互不顶号。</div>
+      </div>
+      <div class="row-ctrl">
+        ${noTV ? '<span class="pill-status warn">未授权</span>' : '<span class="pill-status ok">已授权 · 本账号独立</span>'}
+        <button class="btn" onclick="showToast('已调用 QuarkTVClient.refresh()，Token 已刷新（模拟）')">立即刷新</button>
+        <button class="btn primary" onclick="openSheet('qr')">扫码重新授权</button>
+      </div>
+    </div>
+    <div class="row">
+      <div class="row-main">
+        <div class="row-title">TV 自动刷新开关</div>
+        <div class="row-sub">对应 conn.autoRelogin：开启后 401/403/412 时自动单飞换链重试，无需人工干预。</div>
+      </div>
+      <div class="row-ctrl"><span style="font-size:11.5px;color:var(--text-3)">随「凭证/会话失效自动恢复」同步</span></div>
+    </div>
+  </div>`;
+}
+
+function renderDisambigPreview() {
+  const v = state.values.fnnas['mount.disambiguateStyle'];
+  const dis = state.values.fnnas['mount.disambiguate'];
+  const suffix = !dis ? '' : (v === 'dot' ? ' · vol1' : v === 'bracket' ? ' [卷1]' : ' (vol1)');
+  const suffix2 = !dis ? '' : (v === 'dot' ? ' · vol4' : v === 'bracket' ? ' [卷4]' : ' (vol4)');
+  return `
+    <div style="margin-top:9px;padding:11px 13px;background:rgba(120,120,128,0.06);border:1px solid var(--card-border);border-radius:9px;">
+      <div style="font-size:11.5px;color:var(--text-2);margin-bottom:8px;">Finder 根目录实时预览（同名文件夹分属 vol1 与 vol4）：</div>
+      <div class="preview-strip">
+        <span class="folder-chip">📁 ${dis ? `Videos${suffix}` : 'Videos'}</span>
+        <span class="folder-chip new-name">📁 ${dis ? `Videos${suffix2}` : 'Videos（被覆盖，仅显示 1 个）'}</span>
+        <span class="folder-chip">📁 Photos</span>
+        <span class="folder-chip">📄 说明.txt</span>
+      </div>
+    </div>`;
+}
+
+function renderDangerZone() {
+  return `
+    <div class="group-label"><span>同步维护与危险操作</span><span style="color:var(--danger);font-weight:500">不可逆或影响系统同步状态，均需二次确认</span></div>
+    <div class="card danger-card">
+      <div class="row">
+        <div class="row-main">
+          <div class="row-title">重新导入挂载条目（reimportItems）</div>
+          <div class="row-sub">对根容器下条目重新下发枚举/导入。用于目录同步锚点未变导致旧条目未重推的情况；不会重建同步数据库。</div>
+        </div>
+        <div class="row-ctrl"><button class="btn" onclick="openSheet('reimport')">重新导入…</button></div>
+      </div>
+      <div class="row">
+        <div class="row-main">
+          <div class="row-title">释放全部本地缓存（evictItem）</div>
+          <div class="row-sub">驱逐已下载分片与本地副本，释放 Mac 磁盘空间；云端文件保持不变。正在播放或打开的文件需先关闭播放器。</div>
+        </div>
+        <div class="row-ctrl"><button class="btn" onclick="openSheet('evict')">全部驱逐…</button></div>
+      </div>
+      <div class="row">
+        <div class="row-main">
+          <div class="row-title">重置并重建 Finder 域…</div>
+          <div class="row-sub">移除域并清空系统同步数据库后重新注册。可清除持久化失败任务、10 分钟下载节流与 736B 钉死尺寸。</div>
+        </div>
+        <div class="row-ctrl"><button class="btn danger" onclick="openSheet('reset')">重置域…</button></div>
+      </div>
+    </div>
+    <div class="foot-note">配置存储位置：~/Library/Containers/&lt;扩展 Bundle ID&gt;/Data/Library/Application Support/&lt;App&gt;/config.json。宿主（非沙箱）写入并通过 vnode 通知沙箱扩展重载；为避免原子替换 inode 导致监听失效，扩展会同时监听 delete/rename 并校验 .systemFileNumber 自动重挂。</div>
+  `;
+}
+
+/* ===================== 交互 ===================== */
+function cssId(k) { return k.replace(/\./g, '-'); }
+function escapeHtml(s) { return String(s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;'); }
+
+function switchApp(app) {
+  state.app = app;
+  document.querySelectorAll('#appSeg button').forEach(b => {
+    const on = b.dataset.app === app;
+    b.classList.toggle('active', on);
+    b.parentElement.classList.toggle('brand-fnnas', app === 'fnnas');
+    b.parentElement.classList.toggle('brand-quark', app === 'quark');
+  });
+  closeDrawer();
+  renderPane();
+  renderTable();
+}
+
+function switchTab(tabId) {
+  state.tab = tabId;
+  state.page = 'accountTab';
+  document.getElementById('contentScroll').scrollTop = 0;
+  renderPane();
+}
+
+function setMode(mode) {
+  state.mode = mode;
+  document.body.classList.toggle('table-mode', mode === 'table');
+  document.getElementById('modeDesign').classList.toggle('active', mode === 'design');
+  document.getElementById('modeTable').classList.toggle('active', mode === 'table');
+  if (mode === 'table') renderTable();
+}
+
+function setTheme(dark) {
+  document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+}
+
+function toggleAnnoMode(show) {
+  document.querySelectorAll('.anno-badge').forEach(b => b.style.display = show ? '' : 'none');
+  if (!show) closeDrawer();
+}
+
+function toggleVal(key) {
+  const s = SETTINGS.find(x => x.key === key);
+  const next = !getVal(key);
+  // 高危确认：关闭回收站
+  if (key === 'mount.trashEnabled' && next === false) {
+    openSheet('trashWarn');
+    return;
+  }
+  setVal(key, next);
+  commitDirty(key);
+  renderPane();
+  showToast(effectToast(s));
+}
+
+function confirmTrashOff() {
+  setVal('mount.trashEnabled', false);
+  closeSheet();
+  commitDirty('mount.trashEnabled');
+  renderPane();
+  showToast('已改为直接物理删除（不推荐）');
+}
+
+function pickSelect(ev, key, val) {
+  ev.stopPropagation();
+  setVal(key, val);
+  document.querySelectorAll('.popup-menu.open').forEach(m => m.classList.remove('open'));
+  const s = SETTINGS.find(x => x.key === key);
+  commitDirty(key);
+  renderPane();
+  showToast(effectToast(s));
+}
+
+function slideVal(key, val) {
+  setVal(key, Number(val));
+  document.getElementById('sv-' + cssId(key)).textContent = val + ' 并发';
+}
+function textVal(key, val) {
+  setVal(key, val);
+  commitDirty(key);
+  const s = SETTINGS.find(x => x.key === key);
+  showToast(effectToast(s));
+}
+function toggleSecret(btn) {
+  const inp = btn.previousElementSibling;
+  const isPw = inp.type === 'password';
+  inp.type = isPw ? 'text' : 'password';
+  btn.textContent = isPw ? '隐藏' : '显示';
+}
+
+function commitDirty(key) {
+  const s = SETTINGS.find(x => x.key === key);
+  if (s && s.effect !== '即时') {
+    state.dirty[state.app].add(key);
+    renderPendingBanner();
+  }
+}
+
+function effectToast(s) {
+  if (!s) return '已自动保存配置';
+  if (s.effect === '即时') return isGlobalKey(s.key) ? '已保存至全局 settings.json · 即时生效' : '已保存至本账号配置 · 即时热生效';
+  if (s.effect === '重载扩展') return '已保存 · 重载扩展后生效（见顶部提示条）';
+  return '已保存 · 需重新注册 Finder 域生效';
+}
+
+function toggleMenu(ev, id) {
+  ev.stopPropagation();
+  const m = document.getElementById('pm-' + id);
+  const wasOpen = m.classList.contains('open');
+  document.querySelectorAll('.popup-menu.open').forEach(x => x.classList.remove('open'));
+  if (!wasOpen) m.classList.add('open');
+}
+document.addEventListener('click', () => document.querySelectorAll('.popup-menu.open').forEach(m => m.classList.remove('open')));
+
+let toastTimer = null;
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 2400);
+}
+
+function simulateConnect(btn) {
+  const old = btn.textContent;
+  btn.textContent = '正在连接…'; btn.disabled = true;
+  setTimeout(() => { btn.textContent = old; btn.disabled = false; showToast('✅ 登录成功，Finder 集成已启用（模拟）'); }, 650);
+}
+
+/* ===================== Sheets ===================== */
+function openSheet(kind) {
+  const box = document.getElementById('sheetContent');
+  let inner = '';
+  if (kind === 'addAccount') {
+    const isFn = state.app === 'fnnas';
+    const existing = state.accounts[state.app].map(a => a.displayName).join('、');
+    inner = `
+      <h3 class="sheet-title">添加${isFn ? '飞牛 NAS' : '夸克网盘'}账号</h3>
+      <div class="sheet-body">将创建新的独立 Finder 域（<code>${isFn ? 'com.guobin.fnnas' : 'com.guobin.quarkpan'}.acct.&lt;UUID&gt;</code>），挂载为独立卷，不影响现有账号。</div>
+      <div style="margin-top:14px;display:grid;grid-template-columns:88px 1fr;gap:10px 10px;align-items:center;font-size:12px;">
+        <span style="color:var(--text-2);">账号备注名</span>
+        <input id="na-label" class="text-input" style="width:100%" placeholder="${isFn ? '例如：办公室 NAS' : '例如：备用号'}" value="" oninput="suggestMountName()">
+        ${isFn ? `
+        <span style="color:var(--text-2);">主机 / 端口</span>
+        <div style="display:flex;gap:6px;"><input id="na-host" class="text-input" style="flex:1" placeholder="192.168.1.20"><input id="na-port" class="text-input small" value="5667"></div>
+        <span style="color:var(--text-2);">用户名</span>
+        <input id="na-user" class="text-input" style="width:100%" placeholder="登录用户名">
+        <span style="color:var(--text-2);">密码</span>
+        <input id="na-pass" type="password" class="text-input" style="width:100%" placeholder="密码">
+        ` : `
+        <span style="color:var(--text-2);">网页 Cookie</span>
+        <textarea id="na-cookie" class="text-area" style="height:56px;" placeholder="从 pan.quark.cn 复制完整 Cookie 串"></textarea>
+        `}
+        <span style="color:var(--text-2);">挂载显示名</span>
+        <input id="na-display" class="text-input" style="width:100%">
+      </div>
+      <div style="font-size:11px;color:var(--text-3);margin-top:8px;">当前已占用挂载名：${escapeHtml(existing)}。挂载名在 CloudStorage 下必须唯一。</div>
+      <label class="sheet-check"><input type="checkbox" id="na-copy" checked> 分片、上传与缩略图参数沿用当前选中账号的设置</label>
+      ${!isFn ? '<label class="sheet-check"><input type="checkbox" id="na-tv" checked> 添加后立即引导扫码绑定该账号的 TV 原画 Token</label>' : ''}
+      <div class="sheet-actions">
+        <button class="btn" onclick="closeSheet()">取消</button>
+        <button class="btn primary" onclick="confirmAddAccount()">验证并挂载新账号</button>
+      </div>`;
+  } else if (kind === 'removeAccount') {
+    const id = state.pendingRemoveAcctId;
+    const a = state.accounts[state.app].find(x => x.id === id);
+    inner = `
+      <h3 class="sheet-title">移除账号「${escapeHtml(a.label)}」？</h3>
+      <div class="sheet-body">
+        将只移除该账号对应的 Finder 域并清理本地数据目录，<b>其他已添加账号完全不受影响</b>。<br><br>
+        <div style="font-family:ui-monospace,monospace;font-size:11px;background:rgba(120,120,128,0.08);padding:8px 10px;border-radius:6px;color:var(--text);">
+          域：${a.domainId}<br>挂载目录：~/Library/CloudStorage/${escapeHtml(a.displayName)}<br>清理目录：accounts/${a.id}/
+        </div>
+        <div style="margin-top:9px;"><b style="color:var(--text)">不会影响：</b>网盘/NAS 云端的任何文件。若域内尚有未上传完成的新建文件，将先提示并阻止移除。</div>
+      </div>
+      <div class="sheet-actions">
+        <button class="btn" onclick="closeSheet()">取消</button>
+        <button class="btn danger-solid" onclick="confirmRemoveAccount('${a.id}')">移除该账号</button>
+      </div>`;
+  } else if (kind === 'reset') {
+    const acct = curAcct();
+    const others = state.accounts[state.app].filter(a => a.id !== acct.id).length;
+    inner = `
+      <div style="display:flex;gap:12px;align-items:flex-start;">
+        <div style="font-size:26px;color:var(--danger);line-height:1;">⚠️</div>
+        <div>
+          <h3 class="sheet-title">重置并重建「${escapeHtml(acct.label)}」的 Finder 域？</h3>
+          <div class="sheet-body">
+            只作用于当前账号域 <code>${acct.domainId}</code>（挂载卷 <code>${escapeHtml(acct.displayName)}</code>），其余 ${others} 个已挂载账号<b>不受影响</b>。<br><br>
+            系统将先移除该域并删除其 <code>fileproviderd</code> 本地同步数据库，再按本账号配置重新注册。<br><br>
+            <b style="color:var(--text)">会清除：</b>持久化失败任务队列、约 10 分钟的 fetch-content 节流、被钉死的异常文件尺寸、本地全部缓存索引。<br>
+            <b style="color:var(--text)">不会影响：</b>NAS / 夸克网盘上的任何云端文件。
+          </div>
+        </div>
+      </div>
+      <label class="sheet-check"><input type="checkbox" id="resetAck" onchange="document.getElementById('resetGo').disabled=!this.checked"> 我已了解：重建后的导入窗口期内，从旧 Finder 窗口拖动文件可能退化为「下载再上传」的拷贝。</label>
+      <div class="sheet-actions">
+        <button class="btn" onclick="closeSheet()">取消</button>
+        <button class="btn danger-solid" id="resetGo" disabled onclick="closeSheet();state.dirty[state.app].clear();renderPendingBanner();showToast('已移除域并重新注册，正在全量重导入…')">移除并重建域</button>
+      </div>`;
+  } else if (kind === 'trashWarn') {
+    inner = `
+      <h3 class="sheet-title">关闭「移入回收站」保护？</h3>
+      <div class="sheet-body">关闭后，在 Finder 中删除${appMeta().name}内的文件将直接执行远端物理删除（不再进入网盘回收站），误删后<b>无法从回收站恢复</b>。</div>
+      <div class="sheet-actions">
+        <button class="btn primary" onclick="closeSheet()">保持回收站保护（推荐）</button>
+        <button class="btn danger" onclick="confirmTrashOff()">确认关闭保护</button>
+      </div>`;
+  } else if (kind === 'qr') {
+    inner = `
+      <h3 class="sheet-title">扫码登录夸克（TV 原画授权）</h3>
+      <div class="sheet-body">请使用夸克手机 App 扫描二维码并确认登录。完成后自动保存 Token 并同步至沙箱扩展（tvstate.json）。</div>
+      <div style="display:flex;justify-content:center;margin:18px 0 10px;">
+        <div style="width:188px;height:188px;padding:12px;background:#fff;border-radius:10px;box-shadow:0 2px 10px rgba(0,0,0,0.08);">${fakeQR()}</div>
+      </div>
+      <div style="text-align:center;font-size:12px;color:var(--text-2);">等待扫码确认…</div>
+      <div class="sheet-actions">
+        <button class="btn" onclick="closeSheet()">取消</button>
+        <button class="btn primary" onclick="closeSheet();curAcct().noTV=false;curAcct().status='online';curAcct().sub='TV Token 有效';renderPane();showToast('扫码成功：Token 已写入本账号 accounts/' + curAcct().id + '/tvstate.json 并同步 QL mountmap')">模拟扫码成功</button>
+      </div>`;
+  } else if (kind === 'quality') {
+    inner = `
+      <h3 class="sheet-title">选择播放清晰度</h3>
+      <div class="sheet-body">右键服务「预览播放」实际 NSAlert 效果（TV streamingURL 返回档位，单位自动格式化）：</div>
+      <div style="margin-top:16px;display:flex;flex-direction:column;gap:7px;">
+        <button class="btn" style="text-align:center;padding:7px;" onclick="closeSheet();showToast('正在用 TV 转码 4K MP4 直链播放…')">4k（6.4 GB）</button>
+        <button class="btn" style="text-align:center;padding:7px;" onclick="closeSheet();showToast('正在用 TV 转码 2K MP4 直链播放…')">super（2.1 GB）</button>
+        <button class="btn" style="text-align:center;padding:7px;" onclick="closeSheet();showToast('正在用 TV 转码 1080p MP4 直链播放…')">high（980 MB）</button>
+        <button class="btn" style="text-align:center;padding:7px;" onclick="closeSheet();showToast('正在播放 m3u8 流…')">high（HLS · m3u8）</button>
+        <button class="btn" style="text-align:center;padding:7px;color:var(--text-2);" onclick="closeSheet()">取消</button>
+      </div>`;
+  } else if (kind === 'reimport') {
+    inner = `
+      <h3 class="sheet-title">重新导入「${escapeHtml(curAcct().displayName)}」挂载条目？</h3>
+      <div class="sheet-body">调用 <code>reimportItems(below: .rootContainer)</code>。对已知 identifier 的条目，扩展将按修复后的幂等 createItem 直接查远端真实条目回传，<b>不会重复 mkdir 或误上传</b>。</div>
+      <div class="sheet-actions">
+        <button class="btn" onclick="closeSheet()">取消</button>
+        <button class="btn primary" onclick="closeSheet();showToast('已下发 signalEnumerator + reimportItems')">开始重新导入</button>
+      </div>`;
+  } else if (kind === 'reimportHint') {
+    closeSheet();
+    showToast('SharedConfig 原子写入后通过 delete/rename vnode 事件热通知扩展');
+    return;
+  } else if (kind === 'evict') {
+    inner = `
+      <h3 class="sheet-title">释放「${escapeHtml(curAcct().label)}」本地缓存？</h3>
+      <div class="sheet-body">只遍历当前账号挂载内的已物化条目调用 <code>evictItem(identifier:)</code>。云端文件不受影响，下次打开时会按需重新拉取。<br><br>提示：若个别文件提示“无法被本地删除”，请先关闭正在占用它的播放器或预览窗口后重试。</div>
+      <div class="sheet-actions">
+        <button class="btn" onclick="closeSheet()">取消</button>
+        <button class="btn primary" onclick="closeSheet();showToast('已驱逐全部本地缓存并释放磁盘占用')">立即驱逐</button>
+      </div>`;
+  }
+  box.innerHTML = inner;
+  document.getElementById('sheetBackdrop').classList.add('open');
+  if (kind === 'addAccount') suggestMountName();
+}
+function closeSheet() { document.getElementById('sheetBackdrop').classList.remove('open'); }
+
+function suggestMountName() {
+  const lbl = (document.getElementById('na-label')?.value || '').trim();
+  const disp = document.getElementById('na-display');
+  if (!disp) return;
+  const base = state.app === 'fnnas' ? '飞牛NAS' : '夸克网盘';
+  disp.value = lbl ? `${base} - ${lbl}` : `${base} (${state.accounts[state.app].length + 1})`;
+}
+
+function confirmAddAccount() {
+  const isFn = state.app === 'fnnas';
+  const lbl = document.getElementById('na-label').value.trim();
+  const disp = document.getElementById('na-display').value.trim();
+  if (!lbl) { showToast('请填写账号备注名'); return; }
+  if (!disp || disp.includes('/') || disp.includes(':')) { showToast('挂载显示名不能为空，且不能含 / 或 :'); return; }
+  if (state.accounts[state.app].some(a => a.displayName === disp)) {
+    showToast('挂载显示名已被其他账号占用，请换一个'); return;
+  }
+  const id = (isFn ? 'fn-' : 'qk-') + Math.random().toString(16).slice(2, 10);
+  let acct;
+  if (isFn) {
+    const host = document.getElementById('na-host').value.trim();
+    const user = document.getElementById('na-user').value.trim();
+    if (!host || !user) { showToast('主机与用户名不能为空'); return; }
+    acct = { id, label: lbl, host, port: document.getElementById('na-port').value.trim() || '5667', user, displayName: disp,
+      domainId: 'com.guobin.fnnas.acct.' + id.slice(3) + 'f9c2a1b0', status: 'online', enabled: true, legacy: false, sub: user + '@' + host };
+  } else {
+    acct = { id, label: lbl, displayName: disp, domainId: 'com.guobin.quarkpan.acct.' + id.slice(3) + 'e7a11c03',
+      status: 'online', enabled: true, legacy: false, cookieExpired: false, noTV: false, sub: 'TV Token 有效' };
+  }
+  // 参数继承
+  const copyParams = document.getElementById('na-copy')?.checked;
+  const src = curAcct();
+  if (copyParams) {
+    const srcVals = { ...state.values[state.app], ...(state.acctVals[state.app][src.id] || {}) };
+    state.acctVals[state.app][id] = srcVals;
+  }
+  state.accounts[state.app].push(acct);
+  state.activeAcct[state.app] = id;
+  state.page = 'accountTab';
+  state.tab = 'account';
+  closeSheet();
+  renderPane();
+  showToast('已注册新域并挂载「' + disp + '」（模拟）');
+}
+
+function confirmRemoveAccount(id) {
+  const list = state.accounts[state.app];
+  const idx = list.findIndex(a => a.id === id);
+  if (idx < 0) return;
+  const removed = list[idx];
+  list.splice(idx, 1);
+  if (!list.find(a => a.id === state.activeAcct[state.app])) {
+    if (list.length) state.activeAcct[state.app] = list[0].id;
+  }
+  closeSheet();
+  state.page = list.length ? state.page : 'accountsManage';
+  if (state.activeAcct[state.app] !== id && state.page === 'accountTab' && removed.id === id) state.page = 'accountsManage';
+  renderPane();
+  showToast('已移除域 ' + removed.domainId + ' 及其本地凭证目录，其他账号未受影响');
+}
+
+function confirmClearThumbs() {
+  openSheet('evictThumbs');
+  document.getElementById('sheetContent').innerHTML = `
+    <h3 class="sheet-title">清空缩略图缓存？</h3>
+    <div class="sheet-body">将清空扩展内存 NSCache、失败档位记录，并递增条目版本前缀（如 g3 → g4）以清除 macOS 的缩略图负缓存（此前 404 的图标也会重新尝试拉取）。</div>
+    <div class="sheet-actions">
+      <button class="btn" onclick="closeSheet()">取消</button>
+      <button class="btn primary" onclick="closeSheet();showToast('已清空缩略图缓存并递增 itemVersion 前缀，Finder 将刷新')">清空并刷新</button>
+    </div>`;
+}
+
+function fakeQR() {
+  // 装饰性二维码矩阵（非真实码）
+  let cells = '';
+  let seed = 42;
+  const rnd = () => { seed = (seed * 9301 + 49297) % 233280; return seed / 233280; };
+  const n = 25, s = 164 / n;
+  const finder = (ox, oy) => `<rect x="${ox*s}" y="${oy*s}" width="${7*s}" height="${7*s}" fill="#111"/><rect x="${(ox+1)*s}" y="${(oy+1)*s}" width="${5*s}" height="${5*s}" fill="#fff"/><rect x="${(ox+2)*s}" y="${(oy+2)*s}" width="${3*s}" height="${3*s}" fill="#111"/>`;
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    const inF = (x<8&&y<8)||(x>n-9&&y<8)||(x<8&&y>n-9);
+    if (!inF && rnd() > 0.52) cells += `<rect x="${x*s}" y="${y*s}" width="${s}" height="${s}" fill="#111"/>`;
+  }
+  return `<svg width="164" height="164" viewBox="0 0 164 164">${cells}${finder(0,0)}${finder(n-7,0)}${finder(0,n-7)}</svg>`;
+}
+
+/* ===================== 批注抽屉 ===================== */
+function allSettingsForApp(app) {
+  return TABS.flatMap(t => SETTINGS.filter(s => s.tab === t.id && (s.apps === 'both' || s.apps === app)));
+}
+
+function openDrawer(focusKey) {
+  state.drawerOpen = true;
+  state.focusAnnoKey = focusKey || null;
+  document.getElementById('annoDrawer').classList.add('open');
+  renderDrawer();
+}
+
+function closeDrawer() {
+  state.drawerOpen = false;
+  document.getElementById('annoDrawer').classList.remove('open');
+}
+
+function showAnnotation(key) {
+  document.getElementById('annoToggle').checked = true;
+  document.querySelectorAll('.anno-badge').forEach(b => b.style.display = '');
+  openDrawer(key);
+  const row = document.getElementById('row-' + cssId(key));
+  if (row) {
+    row.scrollIntoView({ block: 'center' });
+    row.classList.remove('highlight'); void row.offsetWidth; row.classList.add('highlight');
+  }
+}
+
+function renderDrawer() {
+  const app = state.app;
+  const all = allSettingsForApp(app);
+  const curList = state.pageOrdered || settingsFor(app, state.tab);
+  document.getElementById('drawerTitle').textContent = state.focusAnnoKey ? '参数落点详情' : `本页代码落点（${curList.length} 项）`;
+  let html = `
+    <div style="margin-bottom:12px;display:flex;gap:6px;">
+      <button class="mini-btn ${!state.focusAnnoKey ? 'primary' : ''}" onclick="openDrawer()">本页 ${curList.length}</button>
+      <button class="mini-btn" onclick="renderDrawerAll(this)">全部 ${all.length} 项</button>
+    </div>`;
+  const source = state.drawerShowAll ? all : curList;
+  html += source.map(s => {
+    const num = curList.indexOf(s) + 1;
+    const exist = existFor(s, app);
+    return `<div class="anno-card ${state.focusAnnoKey === s.key ? 'focus' : ''}" id="acard-${cssId(s.key)}">
+      <div class="anno-card-top">
+        ${state.tab === s.tab || state.drawerShowAll ? `<span class="anno-badge" style="display:inline-flex">${s.tab === state.tab ? num : '•'}</span>` : ''}
+        <b style="font-size:12.5px;">${s.label}</b>
+      </div>
+      <div class="anno-key">${s.key}</div>
+      <div class="anno-meta">
+        <span class="meta-chip ${exist === 'new' ? '' : ''}" style="${exist === 'new' ? 'color:var(--badge-new-fg)' : 'color:var(--badge-exist-fg)'}">${exist === 'new' ? '新增逻辑' : '开放现有参数'}</span>
+        <span class="meta-chip ${effectClass(s.effect)}">${s.effect}生效</span>
+        ${s.tab !== state.tab || state.page !== 'accountTab' ? `<span class="meta-chip">${isGlobalKey(s.key) ? '通用设置' : TABS.find(t=>t.id===s.tab).title}</span>` : ''}
+      </div>
+      <div class="anno-note">${s.note}</div>
+      <div class="anno-code">📍 ${s.code}</div>
+    </div>`;
+  }).join('');
+  document.getElementById('drawerBody').innerHTML = html;
+  if (state.focusAnnoKey) {
+    const el = document.getElementById('acard-' + cssId(state.focusAnnoKey));
+    if (el) setTimeout(() => el.scrollIntoView({ block: 'nearest' }), 60);
+  }
+}
+function renderDrawerAll(btn) {
+  state.drawerShowAll = true;
+  renderDrawer();
+}
+
+/* ===================== 对照表 ===================== */
+function allTableRows() {
+  const keysOrdered = [];
+  const map = {};
+  for (const app of ['fnnas', 'quark']) {
+    for (const s of SETTINGS) {
+      if (!(s.apps === 'both' || s.apps === app)) continue;
+      const id = s.key === 'conn.host' || s.key === 'conn.port' || s.key === 'conn.username' || s.key === 'conn.password' ? s.key
+        : (s.key === 'conn.webCookie' ? s.key
+        : (s.key === 'mount.displayName' || s.key === 'mount.displayNameQ') ? 'mount.displayName'
+        : s.key);
+      if (!map[id]) { map[id] = { id, tab: s.tab, items: {} }; keysOrdered.push(id); }
+      map[id].items[app] = s;
+    }
+  }
+  return keysOrdered.map(k => map[k]);
+}
+
+function renderTable() {
+  const rows = allTableRows();
+  const tabTitle = id => TABS.find(t => t.id === id).title;
+  document.getElementById('specTbody').innerHTML = rows.map(r => {
+    const fn = r.items.fnnas, qk = r.items.quark;
+    const rep = fn || qk;
+    if (state.tableFilter === 'fnnas' && !fn) return '';
+    if (state.tableFilter === 'quark' && !qk) return '';
+    const cell = s => {
+      if (!s) return '<span style="color:var(--text-3)">—</span>';
+      return '✓';
+    };
+    const opts = s => {
+      if (!s) return '';
+      if (s.type === 'toggle') return '开关（默认 ' + ((s.defFn ?? s.defQ ?? s.def) ? '开' : '关') + '）';
+      if (s.type === 'select') return s.options.map(o => o[0].replace('（默认）','')).join(' / ');
+      if (s.type === 'slider') return `${s.min}~${s.max}${s.unit}（默认 ${s.def}）`;
+      return String(s.def || '').slice(0, 28);
+    };
+    const bothExistSame = fn && qk && existFor(fn,'fnnas') === existFor(qk,'quark') && fn.effect === qk.effect;
+    const nature = (s, appName) => {
+      if (!s) return '';
+      const e = existFor(s, appName);
+      return `<span class="tag ${e==='new'?'new':'exist'}">${e==='new'?'新增':'现有'}</span>`;
+    };
+    const natureSummary = fn && qk
+      ? `${nature(fn,'fnnas')} ${existFor(fn,'fnnas') !== existFor(qk,'quark') ? '<span style="font-size:10px;color:var(--text-3)">飞牛</span>' : ''}${existFor(fn,'fnnas') !== existFor(qk,'quark') ? '<br>' + nature(qk,'quark') + ' <span style="font-size:10px;color:var(--text-3)">夸克</span>' : ''}`
+      : nature(fn || qk, fn ? 'fnnas' : 'quark');
+    return `<tr style="cursor:pointer" onclick="jumpToRow('${rep.tab}','${rep.key}','${fn ? 'fnnas' : 'quark'}')">
+      <td style="white-space:nowrap;color:var(--text-2)">${tabTitle(r.tab)}</td>
+      <td><b>${rep.label}</b><br><span class="mono">${r.id}</span></td>
+      <td style="max-width:260px">${opts(fn || qk)}</td>
+      <td style="text-align:center">${cell(fn)}</td>
+      <td style="text-align:center">${cell(qk)}</td>
+      <td>${bothExistSame ? fn.effect : `${fn ? fn.effect : ''}${fn && qk && fn.effect !== qk.effect ? ' / ' : ''}${qk ? qk.effect : ''}`}</td>
+      <td style="white-space:nowrap">${natureSummary}</td>
+      <td class="mono" style="max-width:230px">${rep.code}</td>
+    </tr>`;
+  }).join('');
+}
+
+function filterTable(f) {
+  state.tableFilter = f;
+  ['All','Fn','Quark'].forEach(x => document.getElementById('tbl'+x).classList.remove('active'));
+  document.getElementById(f === 'all' ? 'tblAll' : f === 'fnnas' ? 'tblFn' : 'tblQuark').classList.add('active');
+  renderTable();
+}
+
+function jumpToRow(tab, key, app) {
+  setMode('design');
+  switchApp(app);
+  switchTab(tab);
+  setTimeout(() => showAnnotation(key), 80);
+}
+
+function copyMarkdown() {
+  const lines = ['| 分类 | Key | 配置项 | 飞牛 | 夸克 | 默认值/取值 | 生效 | 性质 | 代码落点 |', '|---|---|---|---|---|---|---|---|---|'];
+  for (const r of allTableRows()) {
+    const fn = r.items.fnnas, qk = r.items.quark, rep = fn || qk;
+    const opt = s => !s ? '' : s.type === 'toggle' ? '开关' : s.type === 'select' ? s.options.map(o=>o[0]).join(' / ') : (s.def ?? '');
+    lines.push(`| ${TABS.find(t=>t.id===r.tab).title} | ${r.id} | ${rep.label} | ${fn?'✓':'—'} | ${qk?'✓':'—'} | ${opt(fn||qk)} | ${rep.effect} | ${existFor(rep, fn?'fnnas':'quark')==='new'?'新增':'现有'} | ${rep.code} |`);
+  }
+  navigator.clipboard?.writeText(lines.join('\n'));
+  showToast('配置清单 Markdown 已复制到剪贴板');
+}
+
+(function initFromURL() {
+  const q = new URLSearchParams(location.search);
+  const app = q.get('app');
+  if (app === 'quark' || app === 'fnnas') state.app = app;
+  const tab = q.get('tab');
+  if (tab && TABS.some(t => t.id === tab)) state.tab = tab;
+  const pg = q.get('page');
+  if (pg === 'accountsManage' || pg === 'global' || pg === 'accountTab') state.page = pg;
+  const acctId = q.get('acct');
+  if (acctId && state.accounts[state.app].some(a => a.id === acctId)) state.activeAcct[state.app] = acctId;
+  if (q.get('theme') === 'dark') {
+    document.documentElement.setAttribute('data-theme', 'dark');
+    document.getElementById('darkToggle').checked = true;
+  }
+  if (q.get('anno') === '1') {
+    document.getElementById('annoToggle').checked = true;
+  }
+  if (q.get('drawer') === '1') {
+    state.drawerOpen = true;
+  }
+  if (q.get('mode') === 'table') {
+    document.body.classList.add('table-mode');
+    document.getElementById('modeDesign').classList.remove('active');
+    document.getElementById('modeTable').classList.add('active');
+  }
+  document.getElementById('segIconFn').src = 'data:image/png;base64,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';
+  document.getElementById('segIconQk').src = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAYAAAG0OVFdAAAABGdBTUEAALGPC/xhBQAAACBjSFJNAAB6JgAAgIQAAPoAAACA6AAAdTAAAOpgAAA6mAAAF3CculE8AAAAeGVYSWZNTQAqAAAACAAEARoABQAAAAEAAAA+ARsABQAAAAEAAABGASgAAwAAAAEAAgAAh2kABAAAAAEAAABOAAAAAAAAAJAAAAABAAAAkAAAAAEAA6ABAAMAAAABAAEAAKACAAQAAAABAAAAgKADAAQAAAABAAAAgAAAAACaA7zWAAAACXBIWXMAABYlAAAWJQFJUiTwAAABzWlUWHRYTUw6Y29tLmFkb2JlLnhtcAAAAAAAPHg6eG1wbWV0YSB4bWxuczp4PSJhZG9iZTpuczptZXRhLyIgeDp4bXB0az0iWE1QIENvcmUgNi4wLjAiPgogICA8cmRmOlJERiB4bWxuczpyZGY9Imh0dHA6Ly93d3cudzMub3JnLzE5OTkvMDIvMjItcmRmLXN5bnRheC1ucyMiPgogICAgICA8cmRmOkRlc2NyaXB0aW9uIHJkZjphYm91dD0iIgogICAgICAgICAgICB4bWxuczpleGlmPSJodHRwOi8vbnMuYWRvYmUuY29tL2V4aWYvMS4wLyI+CiAgICAgICAgIDxleGlmOkNvbG9yU3BhY2U+MTwvZXhpZjpDb2xvclNwYWNlPgogICAgICAgICA8ZXhpZjpQaXhlbFhEaW1lbnNpb24+MTAyNDwvZXhpZjpQaXhlbFhEaW1lbnNpb24+CiAgICAgICAgIDxleGlmOlBpeGVsWURpbWVuc2lvbj4xMDI0PC9leGlmOlBpeGVsWURpbWVuc2lvbj4KICAgICAgPC9yZGY6RGVzY3JpcHRpb24+CiAgIDwvcmRmOlJERj4KPC94OnhtcG1ldGE+CsHtO6kAACTvSURBVHgB7V0JnBTF1X+zs/eyLLAsgeU+FAFB8EBE+ARRNGpUxKg51AQ1BvMl3rk13iAifsaoJILiGY2gEo1BREGCgBeChIC6sMu13Cy77H3N9/93T89093T3dM/OLEuc9/vVdE0dr6pevXr16lV1tUibgkAgcBDODcyMqHhzc3O5m5xamqqqqpOIxKdhYoTm157drxQ5XCPSLlOk9AUtNPz0AVLCf42+9peKlFWKfPG4yKEqEf63AssatLsEVUPM4QXhLHnfFWlqFqnUhbEGoRRa25SmvIfmLI8kSe5kfSpTk7UoQeaqpkCgqLY+IOvf1YKVZ3lVIKBHwtINNPC9J3L/gEbJRmj/jDTpmlMmvh13h2rZPhvh3UT8F4SCjAjEVy/T9mwPxVal75Cs7PLQf3rWl4CgQKRBqubhM3BmuvjW7RTflyslO2efSFap+DJ2KUm6/kCkHL2RnYHe+Vs4l6EJCpITxsiA3FqpziiG2yzVmUVKamY++ViRivnhzAbf+vXrnzNQLMofZO5qQMA/v/nNb66Jkk+JRtJhEZmP3oAwL6MNbKCbpujHQAiB28xaARqSCD7QEvCZg1FJ5wQKJy5cuNDQLdmTRFL9IrfiSYlBWVDfKFL7RiQqBUFOTk6ePoqZ9Rx3N9jYTqBENMH3LgTJDSj5w/Cg0pDrR6EWZkDgex/BCAmciWf2LvFtek1Lp9SIA8lcEwUBKNqkpQxMUH2BESNFMku1YOWpF3FahIKgtra2XgnI2K+Fq89MdSgbA43/FCKWlZXVKcHpkAX/+Viys3dDFuyQ7CwV4fl/EPkUo7oGqarVlCEslozkK71DQSBZ2yWQuUQGXS9SshcIXg/lg9RWJbIlgnAye18EAiZ1y85aZnv0R1NMiIZOlQZp8hHP4UK2wUAJPfX5MXEKHXmSzwa4AyAXZmh70CMIpXLbF6EM7j1NqJBhKouoQAILD1VTz0SG2jz66KO9QqlsPAOuFdl7yCYSwfm5IsXP2Mc7xixfvvx0UsAK1hSpigmVkx8/YpUiELj+sXCa1Zus0zDUthJLliwZa5eNBedOsos1hitpTaqYPoW+AoYu0EfQvw78O/zjYChkvKQeFt+qCjzh0iokMPzUYKT1QxPd+/4qAmUtOugpULgCpKKiCWcFsvG1gHw9L/Dgoc+sokNhGjV++2woyNAFynSgVa2pqUmdFhBQSqntr5VNp4WmGi2Z8pxSALGA+eZXNS8Zws1/fhbURWfYKXX6DJjcR2j1fLcMGvLqLQH5dG1gV0OdFmx43l+1yPDf/OeF98NM2dAYjtWXaZADU6ZMKZw7d+5OQ4J/vyWSDt002O+SCoUZ/a/8D4WVScD/ScR0TTx1kId1C/UYuQAJLy4MFWAy1tOYPP7/9BUw8ACLYiRWfdYd38K6rFix4s/6wpXyXOBsjzTt4DgJeQVOSOgvqfaaMZn+m0OBiGFobjpGJZmvEA6KuaIJceRomhG8CnDo6jUi/q8Cx0fVrC0rgEJzgMBRlVKK9fBjHn5a1gg50NjYiFVVfAtnYXYCLoICdgm1Grf0aaaEQbjU19d/4Pf7e7e0EKf8qMC0ZcuWWUtatt4NvLIcnHlBINDuEtXR/9JSNzlhi6qqwuwWBkMXEEU4ytqnaTnWscaltVUazDOHQWWKdwUimFCLsHrqC6eK9d4DcNOgl6SHU+vThEMNvmz9P9cUaDcZgz+YWm9A0CPLvRSzKQJIR6vVONOCAgFQINTwkEePyOzfhrVxtMKZ53BQ7aK6URRVBKmluKrAwOuRGK2qC2mMamarX9pjCMdPVZ/RfqNW4Pv/hoHn52jdz2DsuaUO5pd9Mnsv1DIbeJzqOyAdCv/vnlP9Tr+OPOBbgqxaFVPQ/JAOCB3DDz1w+PgI3K+tFPnRrHBwVS2Wy7qB55oHcj8IF352pyYJjEuXwJjOUpAJY3raYTSxWq7b83G4pKDvktHqUDy2uxqQA7v7pRgtdqC1LyK+MiirXjk+IIuHhwXm3hOGyGm5+I9V0pzqtRH5tIBPHxX5TnDhtHiNFhr5tKxAlSYofc1yWRdDLykYVvZFM1EBxUXiDIW8eHvIa+uxrMA29Jv4wPYsxA5SK53j7fKZwi0rMIjagJ8FwNmBQgGHeLt8pnD71XGQxL41qyVw4ihTNqwdu94EFYhKkD1wGyYFTeTqSAPMhob5xtDB+slof2OTFKwH94SWYeWSnY4RoAxF9r+6PJuUMVheSP+lgp/bEwRuGFEOaKAX3RiGjRDFocW6bQWYeXnVITlj+7JgoSwQAkgvC4KVC6R9oOzIcMiZYc+LsHpmhEOhcR1IS0vrrIVY8oAW+T85HSRw3MUys2Co+PxsNStAByNR0I1KVc1KFDYUww1wtHg/e6sqD/SFE+/u3bt1e2BaScEn9l9muFMrYk+FonSTtzp76quRAtSaFNCHx81v1gnNXdCMBH3jVpoJEXAblBFGmyvAsBIk/FZDQwPFUVyguLj4Q+AkK2IYGcEwCoxRyj8Olw5wzBwtrZJB90MhwUaUwTkLDF2mpDdJgSQFkhSITgFMFr3hlsC1FeDBkV9Fr3lkCteiFQVMQvbXIlG0vRDUtTIlJQU7V9HBaiI05Nq7d287djMCj4rGs/KYdJU6Q/X80tAYiz+OBCgpKelbUFDgsC6xwNiGgkCIY0GECO1DX0XHIRDseX36uPl5NGnzLnXxkIclGE9ZdeBSLAFw4MCBqzt37vycFWrdusUYPW7cOO6OxAVeWiZy1cPqQS63CKuwXfj0jSJXn+U2h3269u3b34NYSwLYcsD8+fOPmzx58kZ7tNFjMi5y3qmlYKF0oTHNtiJIU4s1bf3C6OXZpcAwqMcyVLcuDKe05QBQLWYOOPVmkY3bIxvP1eGGJ0U6tw9XwOw7CIlDw16lbi2SiSUB7a4DMEzWPGbOEf0/ZIFtO22FIKaRrOioI1PkTlYbr4857xR1ecz1uVPjmacTJi8eYaUhgWY2PdDkmg1Lh1eALLNlMFsCeC2E6S+6V2VnLW8z2Hv1LJGXY1JRRObdgh7/I9ZyHCtBSEWNz71T+9fypy1rxIL6LfRQyvmwxhYgNzBnouazahrlthq/HJcVG60HFIpMHCGyRGcGXfJ5LLWzztMiAmzFOO2zAoi1tmGchlbeMGfX4NDH3P11MvcgRHqK6nJTG6RixAnWtbEJveYcIwH0pxl51rr8VdUSZZPdMTgmAtSh0Mz3gZcN1xqvFeODyPaBMn402Afnr1f9CgFq5TDCff9+V/z43zj4Ai2X43PDVqBAORSMaTSMw2nA8E6XY6ZAMfV/10LdP22FA88QTZgwYbkZ1RpI6ZM+MYWCIB+fKnKKg/Z9a+kWmXWgWEcMEqhKAsdcY0Lm7u/st0Vumwv661pAIvC4Ls3BesA0aNgY08eZkoaj7LTAkz4Kp6EvPaVZAmc5N57pHi7sJ4GhE1A7GlVBRTqYmjvseIzRnuGn54EjFhhPxXK7suD73lDZEgAm5Aj76CaefNFy0MaeUiufj/RW4NX53cMEABHKUyA5WwC3mabFCtbRA2jNscoS3G8MRxVqNmWOZ/YgtsqWeCxxecNmAwEc94DCRdv69LMDEzVjOHoBWwJYcUB7iMyOmZXqHmGQjW/cvl1WVWJl4xJm558BAgSHgf+Q/KPj9S5zRia7DjrCVzuN4TdfbPwf7Z/tLAACWNLy4Oh2krp6nzRRygenttGb10Cg1cjNXXrIrK6DHcucmNFfAl2nO6ZxiuRe1zm/F/msCEXqBCDzjB0iMvNay9w6VcoYb0uAffv22Y6mxlF9ZWH5Ibm4eL06zZEQIMgjFV/II5WYIoL/NQJF/sd8ZkhTLxeknihv+lXCHHsddpHKjBU1/9M3nlvhh6AL5Noo7xDomB+swURDQ6JsZHTF2yNK3pG1DRBmfnQPG2ZonM1/U5rR/oHyocxTKtDthzjwhUY5Ad+JuP7bItrBBMe01dXr8dLKMKc0lnHYH6rkdHi0w1NPPTXOsoEIdOIA5umIxh+0y3w0hO/atWtZYWHhmairpRywnQWCjSvDWroDOMFWHrRlIsyZM+d/0XhoX9aN91r3vnhvacvRMByeeOKJW9A4B8U83PRoQyCcMuzjUqRrampqv6effnrimDFjxsNy3C89PT2Ppx/AMSlwPhAqFtzhUkw+FaXCxVDtm/G2QVNNZWXlPuw9r0M93n7yySeppFMrKDdlTf5NUiBJgSQFkhRIUiBJgSQFkhSwokBctDVofTlATtUzAy4tWBBxa45rDs2vPYPJDA+qenQ0xmh+/ZPhWHMrJw4PQTuMMNshLvGABt8I5/aCHCRNOOCFnsAxCW859O+7E96UlhVA+0VHL4QgO7oCIN6PhPmuEh/5RD/C8HjWTTVcEQCNp4GK4/uoAXDrj7FinRetwtEMIgJEnwHJUdV4NhpL82cqKiqicqwjBwDBwNzc3E3RqNiG42sxFGxsxWqtHTmgXbt2NDIczZCJlzSOd2qALQHuuusuWnbynDIfDXH5+fnPOdXTdgiUlpZe3K1bt9edMrckbstukR2cVwDdMVJ5TjBRgI60baftzhBOiX03nhXiHX4/fkTk76vVLa00lKzt7fMMUCN0Oj7Px27zPJwy4+HJ1gDbIYC3q4bHowI8BzjsZyJdsG/P9xi5h89XkLXGswz60xHGuPfWinBnaMhU7zu9dvXFVXa2s4EtAXBMjkedWgT//BQLgwtFSvbgSVuyS+ARmO37QKiLRBaCY1oKo0aN6myHw5YA0aYPO4Ra+PRX1VdneaDJDsgdyjl0mwQ8WPmDh0TueckmgcvgrKws2z0CWxkA3B76zFiTl5aJ3PcyEFiQl5ua44aKTD1fZGgfdYm4fqsIz/y8vy7yPDGHx0MLRHqAH6ecbSzH7T/sWWCAWYOtdIQGWIdhoJ0Jsc5tEcpT4Bzv5tuceN73zu+J/P4Ki0y6oAfBOXc8r8oDXbDyDuyuF9STpPpwN37cHjF2/PjxK6zSWvSRmgxDwIk7rHApYX2nRDa+BrvzB8AR0RpPBL/C3MOrQZlHDyQocccC6EzbjrYlABZAtpnsKrEKSjNfn9UD7zesAgvbHV7Qp9X8fA+Yx93M9yJymly2XksVn6ctAWJBP/k+dY7X8lLALb5fneK0MLdPyo8PHjQKSfbIZdPcYnCXLq4E2F9hLJRsO977uYwQktNx3Mg8i1DGOM0cocwuPXEjwNIvgoILva5Z8+be5LIWDsn4JroeSNR3oFDFC2ISdFaFz/8YtxVAjW3sh/bnwMF8OSO9SfbvbpZruqLWMcK5J6nngKklarDgQxyZR3g8oMUc8AWODWYuFXkCDa8/GeprJzSeyk92k6ysrJNri3Ax4opdMnDtDsE9fTHVmcJPD39dhgXUlSL74nASoEUEmPi5yAmwGNSZKii8glc7LabcAlMvX9VXS+anX8js/fv0bXHlNytUPAzNxVWvq1WdwRUSm0QxE6An2PDdMmA1T5a4f0XYaIPDXEiC4F2BqTu/klt2fW1THetgO8bhivLRhSLfn2Gdz01oTAQ4Cyu2HWhPBCiXlDACju8M8AIDhROMBHnkYJG8Wbk7IrtdAAnAYWDWC7T0b4IL57yj/fP29EyADZiG3jtoUQhq+Y9hAQmMz5LAGbh/ZExXCYzuLXd2z0NiEkIjAogD/4U7llogsQ5qeFM9Gt+I55M/iyQEzR1T/6QSyRqDfahnApwIaW+G3tDcAhN8cl5+JLq7u3eRxpMgsnGW2MAN/ib53h73RNDK/MF4zDQgBF+V0QNXjhfdrQ9x54+ssUO+Mqi59aaCyfUlox0yIcqPLqoedgZ8ek6ol5er1jtndIjlyxLm9cLbsD94BScCoGlGeKAE/8FuevhoZEQyfXTIn+Xzy+SOXYJcwGEABy7Y2XQ4lMaLh2z/Cxhb9ECt8csd+pDofk8EWGCewXAI+5RcE0UcyvzLtzgUVBmgyAQcrn69dpNDDueo+6/CcNC910KivLHKOY851hMBlPuPNQwpDZKWDsHmATr5oc6lVBu4YG3jTg8YjEmpHWr36GkxX5RoPndPJ1U4grdDAdyWhyT38ZU4r6DMBlSU1Fmhma/ZHUHwxAFdqI9Ty1PeFqmHQIRQ8wBVATQ2RSWeSoA6GRK+2ssDJjVpPdBRGdLDoJ76f9H9tgSAQSQi9wWdqeVpYxhPaHZFtHW5hLJmCj72PHGoblIGDIQxwl0vGa3NrPKk07whsyUA0ERQ4I4+kDJB1tWewzZ86brEHn68b6TlByH49mi/FFuLdVS8D803JqGmOKS3MSzaPxMDhZPDJhhBgMJ0Hz6qUicBXQ/WQKqP/Xq9/OsYdz3Z0O0eeb72EwlgKF2VMSpcoEcfv9Fkvq1u/AnWSLBVHtEWLaUtB1gNAWZ6byhUW3w4SeMAPlfUHpDs/yyWonroyS7gysxTYm78W9BEudliHqF8bXbRPdaF4w046wiE2nIA4nQzbDj/+PaZchwMHpvq1TGsjWVywjHFMO77qmESD4C99WMdft1rdirx1Px5fp98kDldjvEVhgr5AAriD2caDax8XY5LYCo7WRTGJnhwChpjs5OBN15sKWBLAHCAbaaNxw+Q7HUfSY2JE9SGNUkdV4JUeJxccBhVI82xDZOlKX0l3sr1KUaOc+6AIdWiZmb7oEYDbrQ4vTBZXW23jgQja0jMT7yV4aijVp9wqvTPRHadPAj72ftuHTkhRVYJjIqA596zbry5fvxPLfBHZ2HH+Q9WseGwLVu2mMy14ThbPRbHY1bieMxp4aTWvlcP75DLSpcqU2KItQ3sDm4gkQxh5v/lUp/yOU5YpsrWvSKDf4rktl2jrgSpBfJ6jd5YXkSDTp06dcD7TpYGNNti9u/fvyIaYsZ/N7eHBAZeKWt7XiQX5nSXdqkQuMoQ4PLXyVElrsa02CBLU55RGk98bNCj16uN5MjVHF+K5gUr7PGt89SdJjeNJ0403pYDGG8J06ZNOwVy4KgHzAAYi7FB6lHfejTgq6++mh1b88HIW7duXXi0EwGNd5QStjIAGQO9e/e+JlbqtYV8mzdvxhar7Heqi43qEMpSk52dXXz66adfHAo5SjzYEm/ADXJjUV1I4pZB5qJFi2YeTUOBt8agyf1b1mxj7pzp06dPPRqIcPjwYZqY2HhbHcfYNPf/0pB0SFFRUVu6TDXUJ5zu7r33XuwayLfcNyk2KrVHAYX4UtjIn/zkJ+f169dvBM4Ud8G5wiycKaJM4RFbrNa8nzBxqjiX50Hgy9MNdXV1FVDWSlatWrUM9ViEF6m3IP8uONs1jBX+lrAJZxCszSQLjuszNp74WoIT2aMCxzf0QqWh0KkVIRezshO1tGSCJAWSFEhSIEmBJAWSFEhSIEmBJAWSFEhSIEmBJAWSFEhS4L+HAom221hSCkatHog4Hm443LFwveAK4Gho09uWaG9iHc07F/p6a37tieQhe5RVGOPdAG1OGmh+7clwza899WH6fLRb0WEXW7n7Btuhyge2uVOxHe4rOLwrKeth8CvBs1VBT6CEFIzOHgjEN8FdBtcpIYX89yHlNja3s2aBKcgcCYOEMAA+pD4CN7fMRuVHJqzm3yzE67HfcQO2HFyd1fBCmrgyACp5FY7i/QUV4DZBEuJPgSbsBd0MGj8WL9RxYQCM+OEY8e9jxHeMV8WSeOwpgGm1GhuC5+I6iH/Zp3IXY1au3OXSpUJF7oVo+jzZ+TqiJNgLWmdnZmYuh8RtsSRokQTAyH8KnX9tgtubRO9AATDBfPQBzsvHBjFLAJxBuC3Z+bERPZ65MPVeWlVVdV+sOGNigHXr1vXFgbk7Yi00mS++FIAucBtOa9Gu4hlSPedAhl69el2FeYhGmzYPvITsoy9FVm4U+aJEvZSsDNdc8J0avmDAd234iilfL+GZe37rtydMUkP7iJx2nMgoOLfH0I8UMdAXGfisxzUo/2avdYhFB/DX1NQshRLCY6dtCg6hY+e9h+8TL8Y7TLSxAfiqDa/YiBV4xpQvZNLcN7A73k84G/cgwuXjXYW2BNDHPh84cOBofB0cb6S4B8+kwV2EnXD+sY/7IhKbsniPepkUrxrkvYt3Pq9eV8jRTNeSzmfNeXkd8fDFtG2QJrzJr8dVYCy8qTcJM29RaWLb5xY7bAM90TeObwJY4fLMAIMHD84DAxxx8f/kP9RvTw++Hq9HfqbeV2d+bdqqwfEI412YZApe9jkUZ5HbTVbvrokH7lhxYBrIwTe0PNthPDMAFI4MFBaT7hBr4/T5Hn5NHX23P62Guu10zvV81ZTvS3L+539eKsk3L3kZGUU8wxnPdOarqvR10PvJDJQSv39OfX/3gb/pY1vVn4ZrMnF3jTfw3JFY+qWDAdDs1oVPvxY57071o4scfdGA7xTyGoMBhXjneLzI5NNFvFykwO+W8oK2F97HJSzwk0mcXtykIslp4v6X8TnhBSJv3iUyelC0WsYvHn2SgsHpuT89Z8Dl0q0uAX77rAjvVeWtmv4orMcRPGYIRPJPcKdbv9gJfGx3kd9g/5KOwC993/QXEV6RaPe+NtORSRqwuhh7O9JfDGa4lqGtA07XpNrVwPMUgELSYIuO0g12xXkLp5i+fJp6gzA73wnY8bxQi9euLpvess63KoeXcLx7P1YEfxe59hy8kILynID1fQxpL7oX0wmkUaIBfeJrFQZIdEP0+Kf8H8TwSlW06sP1ft6YNKCbyJ4X1Svl7K6L0OdpiZ/z/azrcG3ly+qUwiWiHXCqevsT9doLuzRHOtyzBGitCv/5nyLPY/51Ercc9VeeiQsTsCWS38rrEhqMPnoE0uDcyHsM9TSiXvDK8iO/StDXSe9vkwyw95DIA6+oipe+sno/rwy8DKaop36hD219/5+milw1IfIKQ31NeK3RjPkiOw/oQ9uGv00ywCsf4GpWGHhSoUwpJ+lQS95IrFzLjJHXCH/3riJ/vL5tEJGKXh+YYMyXeWq147Sxu0zkxaVaSNt5el4FJLLqnx0WeXYXCJUNxemXIhWsHRfoVKL41AAE3YqLCwvWkEOgBMCfld4so9r75Epc7HdJfqbkOa3ZNDxxenZsJ3LFGZBasAHkgDmtgFMBlULaGjht9QUDtwU4ogxQh46dsQ1a/lbcBQbCKO+YkypcY7DDrRQsXtqodDqeqex8PMEANRAVSw83ytLKJpmyhRkbZUxehszq1VVOycnC/8TCif3VJaBdKTRJl1eLzIQh60FMB2SE43qKTLta5MJRdrkSH35EGGAtNm0uWy/ydRUaCMIowE53Al5LzutKgx2u3L6p+SOearoVNbUy8sv9wNoov+5WKA906x06L+5UVCxxqaAkBJMroHDiMpE7lfxSUDWYgcYqXoztpPS6Qu4xkUZ+j9liS74N+1THrBIZsRqdXwMcbkpX7qPHiFbupQOlQvfTaX6rJ8PgeGEfbifm7abT92+WlC8WyQP7tsRW+Si5uBNJHYC2Cwovt0ALIqeN17HczcWewi9mu80Zn3StJgHuK8HXDopQaXa6m44nJXHH7sCcZhnTAUzTzi/dMvyS7kuX8qYm+RoydGVljXxUXSsVjehohVHU6SAkJSgZeE+vTkL8bt86mV2xST7qPV66pcZvaqDZl8vCDFCUV1tyl3LVRlgOKel2ohro6Gj7FpQKcxeL/O1fyDfdm+k6VnZoFQa4/N9o1G4XHY8R1Ck9IA8dgz33brihFrcI2gM7Ly8UvbmuTm7duU0WluPGxRQgSrFghuAUsr2pVvqULJAPe35bTs7ID+Foicf8QcjTwBDfHxfGyM//8Ptqf3pL1RXIEFbA6YH2jROxvF14h8jEE61SxS/MzVhsUWlTv0TnQ7N3HPUY7AXo6zVQhg78j0+mKJ3vrdj+GRnyRr9jJDDidJlagDUZbw8KXVwbOU3U41LLcbvekKKGcm8FxZiaH8h86BrU6nWRe3+oblQ5oUpFz1z6AGhCqZlA8MwAvIMZO0+uprm3YfiYvQO1d1LwMFgv+VZA9o6lmI9PS58oHCirBoyS9NC9tRhSEczQIFVyWKYcXIw521Vz4lM5YLl5Ek4s/RnnCCDE7PYJqBvwttQbnoj8QEDcKgJEnhkAVzCTWq4oNnNblJT42NbY/EaZf7yNPGxBS0dldZTXeo7E/A/NM8QIOkmg3OHbJP+qL5IldSUtKCm2rP26QsTfiaqhB6juWAF1BkoA3hWeKPDMADgN1Iydp6j12YlBt+YwklmVQAGCu4J5kTKv449/96vVOz+nUMa36wwm4HRAKWCSBAoTVMu7dQmWszbUOgW6zoWnOk8HPJjCk0eJAqvucSwLhw/Z+1E54CD6twp6mAGUjodcY0dgiZad1iADshLV/WrJgzIw+aaYpUBwiRiUDLsDsNMeITi2h/00wCpRWdybQDXFMwNQAqBeURkgD+IrKzT3Izk1cP08jI9nVAdqZbv5Czhx7ojNTQeN5WpSQPmKiTol5Ptt7LdxrosVOh4qdTq4SglQ0N4qZ3zCPDMADh24YoCeWNMej8EnAYiB0BxsEsGQAjNKsfWXINjSWC7L64sx1Wh1MJWvMEOjTEjvn6AaOKNduwUfPViNA6YOq10qg+OGOeNpSaxnBsD8z9FP5wgU7Df2BK9YjLiQJICF7h+HyuTn22gkiD/0Tm0vJ2d2gvSBEV6rB5/K6Oc0VCmjMnrLuemD4194FIzbYaG+6B71+Bg72Qq4ChjWJ7F7BZ4ZwK0EYIMu75Iil3Ujr3DkaU6niTMMTPCnvbtkyH82yO4GKA5xBD/Uy+Wdr5LnO10ihakYZj5opSlweHb1p8kzuT+SVe1vx/c6PJOhRbV8ahFM4tfigxYwH9ttWpJqjHtsqrOE0CrCpTmX6Np/t0/M1N7BzSpAw/rSwBzZ01QjH5STASCKdWZZdXMHbI6w/9TXSLcNK2Vodpb8ucdAOS07bOXTcMX6/GHWcKE7ksDdP+4ETn8V4hPdZPVxIH39eNTslV8n/mSxZwbwIgHYIHwdSpYN6SzXFe+VOXtgGfJjWohgAjIGlcRGWd9QK6OLVyBnveTh0P34nHw5O6eLDMvIk86pGbiZHAgVkalnds2PpyHOOZwGICbP82VLvi+X1XUFe6C2KIdClbLCWfiXSlsVFh38BtDqTThI+jlugCpWNX0eLVdMwKZ8YQzBdDg7sOxBmIM9qCacmnmVvB6XG79nBsCnqCin0WPe4Km+XeS6Lu1k4tdfSzm/JcjFRNA2H3oqGzeqRGBYOaaON6or5I2aomDaYJxhgyecPsxYCHPYC1CZLch0CjOiSb4q6Z1SKIvSZshxvp4RjeP3Sa+epdrpueGjMlpEMiWA/auf1/nyiKM1NIiGjMPjZXNuVMV/MNjtowlLdM9zqOfJr7i4uAbMhqp6h5E52XJo+AmyoH9/ycXcr1rpyAx6vYB+BxdavmlpgEdJH3xy+5dOH0ajk/5/RDwZxo9TRjvkxKarZYvsNDRuPgQS7fIU3TzZw2UbR7Kd03e+AZHFH8oodvxZmKEOvCLyzM0xdT7qFqjfs2cPtF1v4JkBXn755XKYg1t0vPGSvHypOH6sbB80Ri7rgN04xVKnWev0zGDFHOYwu/8ag+ifdmm18HppxBfN8IFYAxW5OxdP0KYJvmH8xA0Qp9ghfO336qvpsZaDm0LK8H2fMq/5HWYjW1R+fK3klfz8/Mm2KWKIqIa9YEHlVplb8aWsqitFF4CZlT1+ThVBvYGin7OPYQrQRLkLsa/pHqHpAXm0MCwVc6ELvO17UsbIiIgW/BHn+W55St3TV0R6RIpwAEc1F8rsaFpNeA8BpUavApHvYHtiykT1/oFwjpb7Dh069G7Hjh2/A0ye2DUWBpAVK1Zcjc9pzWt5taNjqMbHl/c1V8t+uEp8u7xRUT9I4qBTNiYt/IxXWmcXp4bjAz/S2ddBBks/LAc5WTsD9/U37cBVnxBYZlFPjJwWqOzxvYECLGT4voKi+DmjbXHsZ599duPJJ5/8R6+IYmIAfFkzf9u2be906NDhJK8FJtPHnwK4r2nTyJEjz9y4cSNPXngCzzoAsePzZGWzZs26FfOOZ6XDU+2SiaNSAMvyhjlz5tyGzt8TNXGcE6Tfd99934FCWM01aBJanwIYgA2PP/7499CvWJscGcg444wzToECsrn1m//NLhFiv/SKK64Yi27HttuRBZpFur7++ut/gDhq/GZ3S+JbD2NfYPHixTNB8+5wUDfbDmSjKv0XLFhwL66PTU4LceYFTLX177zzDmyRyvcV4nR6MjHMkwW0PUaPHj1xzZo1r6LitXGmxTcGHef4DRs2vHXeeeddAJr2guMJi5hWbshnCXFFZiqBKwxKhQ5wBTfccMNQzFlnDho06FQsH/viitMjdwzHVNG28JfafEVFxVZ89f6TV1999f2HH34Y20iyDw5bT8oXRmBSij8kkgHMtSVDsNPJFFRc6PifEiO7T58+2bjmLLNTp06ZeXl5aRkZGam49SoFl1L5sdftw143jlA3t2Z9Ua3YAMfmAuhQ2ucD2KDhJl0T7vOlqz948GBdaWlpLT5wzyU0HUxKwr0VWvDop6Mf9sPEQ1sjqFYf7Zl4CrRuCTQWErSn+i/5m6RAkgJJCiQpkKRAkgJJCiQpkKRAa1Lg/wHs34+TFNLSwgAAAABJRU5ErkJggg==';
+  renderPane();
+  renderTable();
+  if (q.get('drawer') === '1') {
+    document.getElementById('annoToggle').checked = true;
+    document.querySelectorAll('.anno-badge').forEach(b => b.style.display = '');
+    openDrawer(q.get('focus') || null);
+  }
+  if (q.get('sheet')) openSheet(q.get('sheet'));
+})();
+</script>
+</body>
+</html>
