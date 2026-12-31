@@ -298,6 +298,9 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
 
         let scroll = NSScrollView()
         scroll.hasVerticalScroller = true
+        scroll.hasHorizontalScroller = false
+        scroll.scrollerStyle = .overlay
+        scroll.autohidesScrollers = true
         scroll.drawsBackground = true
         scroll.wantsLayer = true
         scroll.contentView.clipsToBounds = true
@@ -379,6 +382,9 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
 
         let sideScroll = NSScrollView()
         sideScroll.hasVerticalScroller = true
+        sideScroll.hasHorizontalScroller = false
+        sideScroll.scrollerStyle = .overlay
+        sideScroll.autohidesScrollers = true
         sideScroll.drawsBackground = false
         sideScroll.borderType = .noBorder
         sideScroll.translatesAutoresizingMaskIntoConstraints = false
