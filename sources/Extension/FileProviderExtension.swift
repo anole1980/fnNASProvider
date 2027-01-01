@@ -6,7 +6,9 @@ import UniformTypeIdentifiers
 import os
 
 @objc(FileProviderExtension)
-final class FileProviderExtension: NSObject, NSFileProviderReplicatedExtension {
+final class FileProviderExtension: NSObject, NSFileProviderReplicatedExtension, NSFileProviderCustomAction, NSFileProviderServicing {
+    private let cacheActionSourcesLock = NSLock()
+    private var cacheActionSources: [String: CacheActionsServiceSource] = [:]
     static let log = Logger(subsystem: "com.guobin.fnnas", category: "ext")
 
     private let domain: NSFileProviderDomain
@@ -129,7 +131,8 @@ final class FileProviderExtension: NSObject, NSFileProviderReplicatedExtension {
     }
 
     private func makeItem(entry e: FnOSEntry, parent: NSFileProviderItemIdentifier) -> FnOSItem {
-        FnOSItem(entry: e, identifier: itemPathMap.identifier(for: e.path), parent: parent)
+        FnOSItem(entry: e, identifier: itemPathMap.identifier(for: e.path), parent: parent,
+                 pinStore: itemPathMap.pinStore)
     }
 
     /// 目录改名/移动时，把缓存里旧路径（含全部后代）整体迁移到新路径，保留 isDirectory 等元数据
@@ -483,7 +486,7 @@ final class FileProviderExtension: NSObject, NSFileProviderReplicatedExtension {
             throw FnOSErrors.notAuthenticated()
         }
         let aid = accountID
-        let c = FnOSClient(config: config, settingsProvider: {
+        let c = FnOSClient(config: config, accountID: accountID, settingsProvider: {
             ProviderSettingsStore.settings(forAccountID: aid)
         })
         do {
@@ -529,9 +532,10 @@ final class FileProviderExtension: NSObject, NSFileProviderReplicatedExtension {
         guard let path = remotePath(for: identifier) else { throw FnOSErrors.noSuchItem() }
         let parent = parentItemID(for: path)
         if let e = entry(for: path) {
-            return FnOSItem(entry: e, identifier: identifier, parent: parent)
+            return FnOSItem(entry: e, identifier: identifier, parent: parent, pinStore: itemPathMap.pinStore)
         }
-        return FnOSItem.placeholder(path: path, identifier: identifier, parentID: parent)
+        return FnOSItem.placeholder(path: path, identifier: identifier, parentID: parent,
+                                    pinStore: itemPathMap.pinStore)
     }
 
     private func trashParentID(for path: String) -> NSFileProviderItemIdentifier {
@@ -783,7 +787,8 @@ final class FileProviderExtension: NSObject, NSFileProviderReplicatedExtension {
         insert(entry)
         let fixed = FnOSItem(identifier: item.itemIdentifier, remotePath: path,
                              name: item.name, parentID: item.parentID,
-                             isDirectory: item.isDirectory, size: truth.size, mtime: truth.mtime)
+                             isDirectory: item.isDirectory, size: truth.size, mtime: truth.mtime,
+                             pinStore: itemPathMap.pinStore)
         // 仅靠失败回包附带 item 不一定能更新 fileproviderd 库里的 documentSize（内核会按旧尺寸截断 read），
         // 同时推入工作集触发 enumerateChanges，并驱逐本地已缓存的错误尺寸分片，防止命中脏分片不再回调
         feedWorkingSet([fixed])
@@ -1238,6 +1243,111 @@ final class FileProviderExtension: NSObject, NSFileProviderReplicatedExtension {
     private func signalWorkingSet() {
         guard let mgr = NSFileProviderManager(for: domain) else { return }
         mgr.signalEnumerator(for: .workingSet) { _ in }
+    }
+
+    // MARK: - 右键自定义动作（固定到本地 / 取消固定 / 释放空间）
+
+    private static let actionPin = "com.guobin.fnnas.action.pinItem"
+    private static let actionUnpin = "com.guobin.fnnas.action.unpinItem"
+    private static let actionEvict = "com.guobin.fnnas.action.evictCache"
+
+    func performAction(identifier actionIdentifier: NSFileProviderExtensionActionIdentifier,
+                       onItemsWithIdentifiers itemIdentifiers: [NSFileProviderItemIdentifier],
+                       completionHandler: @escaping (Error?) -> Void) -> Progress {
+        let targets = itemIdentifiers.filter {
+            guard $0 != .rootContainer, $0 != .trashContainer, $0 != .workingSet else { return false }
+            if let item = try? cachedItem(for: $0) as? FnOSItem, item.parentID == .trashContainer {
+                return false
+            }
+            return true
+        }
+        let progress = Progress(totalUnitCount: Int64(max(targets.count, 1)))
+        switch actionIdentifier.rawValue {
+        case Self.actionPin, Self.actionUnpin:
+            pinStore.setPinned(actionIdentifier.rawValue == Self.actionPin, for: targets)
+            pushPinMetadataUpdates(for: targets)
+            progress.completedUnitCount = progress.totalUnitCount
+            completionHandler(nil)
+        case Self.actionEvict:
+            guard let mgr = NSFileProviderManager(for: domain) else {
+                progress.completedUnitCount = progress.totalUnitCount
+                completionHandler(FnOSErrors.serverUnreachable("无法访问文件提供程序管理器"))
+                return progress
+            }
+            let lock = NSLock()
+            var finished = false
+            var firstError: Error?
+            let group = DispatchGroup()
+            progress.cancellationHandler = {
+                lock.lock()
+                defer { lock.unlock() }
+                if !finished {
+                    finished = true
+                    completionHandler(NSError(domain: NSCocoaErrorDomain, code: NSUserCancelledError))
+                }
+            }
+            for id in targets {
+                group.enter()
+                mgr.evictItem(identifier: id) { error in
+                    lock.lock()
+                    if firstError == nil, let error { firstError = error }
+                    lock.unlock()
+                    progress.completedUnitCount += 1
+                    group.leave()
+                }
+            }
+            DispatchQueue.global().async {
+                group.wait()
+                lock.lock()
+                if finished {
+                    lock.unlock()
+                    return
+                }
+                finished = true
+                let err = firstError
+                lock.unlock()
+                self.signalWorkingSet()
+                completionHandler(err)
+            }
+        default:
+            progress.completedUnitCount = progress.totalUnitCount
+            completionHandler(NSError(domain: NSCocoaErrorDomain, code: NSFeatureUnsupportedError))
+        }
+        return progress
+    }
+
+    private var pinStore: PinStore { itemPathMap.pinStore }
+
+    private func pushPinMetadataUpdates(for identifiers: [NSFileProviderItemIdentifier]) {
+        var itemsByKey: [String: FnOSItem] = [:]
+        for id in identifiers {
+            if let item = try? cachedItem(for: id) as? FnOSItem {
+                itemsByKey[id.rawValue] = item
+            }
+        }
+        guard !itemsByKey.isEmpty else { return }
+        wsLock.lock()
+        for (key, item) in itemsByKey { wsStore[key] = item }
+        wsVersion &+= 1
+        wsDeltas.append((wsVersion, Set(itemsByKey.keys), []))
+        if wsDeltas.count > 64 { wsDeltas.removeFirst(wsDeltas.count - 64) }
+        wsLock.unlock()
+        signalWorkingSet()
+    }
+
+    func supportedServiceSources(for itemIdentifier: NSFileProviderItemIdentifier,
+                                 completionHandler: @escaping ([NSFileProviderServiceSource]?, Error?) -> Void) -> Progress {
+        cacheActionSourcesLock.lock()
+        if let existing = cacheActionSources[itemIdentifier.rawValue] {
+            cacheActionSourcesLock.unlock()
+            completionHandler([existing], nil)
+            return Progress()
+        }
+        let source = CacheActionsServiceSource(itemIdentifier: itemIdentifier, provider: self)
+        cacheActionSources[itemIdentifier.rawValue] = source
+        cacheActionSourcesLock.unlock()
+        completionHandler([source], nil)
+        return Progress()
     }
 
     // MARK: - 目录自动刷新
@@ -2070,5 +2180,76 @@ extension FileProviderExtension: NSFileProviderPartialContentFetching {
         inFlightLock.lock(); inFlightDownloads[itemIdentifier] = InFlightDownload(id: inflightId, task: task, progress: progress, path: remotePath); inFlightLock.unlock()
         publishInflight()
         return progress
+    }
+}
+
+@objc(RFCacheActionsProtocol)
+protocol RFCacheActionsProtocol {
+    func performCacheAction(_ action: String, reply: @escaping (Bool, String?) -> Void)
+    func queryPinned(_ reply: @escaping (Bool) -> Void)
+}
+
+extension FileProviderExtension {
+    func isPinnedForCacheService(_ itemIdentifier: NSFileProviderItemIdentifier) -> Bool {
+        pinStore.isPinned(itemIdentifier)
+    }
+}
+
+private final class CacheActionsServiceSource: NSObject, NSFileProviderServiceSource {
+    let serviceName = NSFileProviderServiceName(rawValue: "com.guobin.fileprovider.cache-actions")
+    private let handler: CacheActionsXPCHandler
+
+    init(itemIdentifier: NSFileProviderItemIdentifier, provider: FileProviderExtension) {
+        self.handler = CacheActionsXPCHandler(itemIdentifier: itemIdentifier, provider: provider)
+        super.init()
+    }
+
+    func makeListenerEndpoint() throws -> NSXPCListenerEndpoint {
+        handler.listener.endpoint
+    }
+}
+
+private final class CacheActionsXPCHandler: NSObject, RFCacheActionsProtocol, NSXPCListenerDelegate {
+    let listener: NSXPCListener
+    private let itemIdentifier: NSFileProviderItemIdentifier
+    private weak var provider: FileProviderExtension?
+
+    init(itemIdentifier: NSFileProviderItemIdentifier, provider: FileProviderExtension) {
+        self.itemIdentifier = itemIdentifier
+        self.provider = provider
+        self.listener = NSXPCListener.anonymous()
+        super.init()
+        listener.delegate = self
+        listener.resume()
+    }
+
+    func performCacheAction(_ action: String, reply: @escaping (Bool, String?) -> Void) {
+        guard let provider else {
+            reply(false, "File Provider 扩展已停止")
+            return
+        }
+        let actionID: NSFileProviderExtensionActionIdentifier
+        switch action {
+        case "pin": actionID = NSFileProviderExtensionActionIdentifier(rawValue: "com.guobin.fnnas.action.pinItem")
+        case "unpin": actionID = NSFileProviderExtensionActionIdentifier(rawValue: "com.guobin.fnnas.action.unpinItem")
+        case "evict": actionID = NSFileProviderExtensionActionIdentifier(rawValue: "com.guobin.fnnas.action.evictCache")
+        default:
+            reply(false, "不支持的操作: \(action)")
+            return
+        }
+        _ = provider.performAction(identifier: actionID, onItemsWithIdentifiers: [itemIdentifier]) { error in
+            reply(error == nil, error?.localizedDescription)
+        }
+    }
+
+    func queryPinned(_ reply: @escaping (Bool) -> Void) {
+        reply(provider?.isPinnedForCacheService(itemIdentifier) ?? false)
+    }
+
+    func listener(_ listener: NSXPCListener, shouldAcceptNewConnection newConnection: NSXPCConnection) -> Bool {
+        newConnection.exportedInterface = NSXPCInterface(with: RFCacheActionsProtocol.self)
+        newConnection.exportedObject = self
+        newConnection.resume()
+        return true
     }
 }

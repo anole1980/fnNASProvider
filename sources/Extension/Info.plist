@@ -38,6 +38,35 @@
 	<string>12.0</string>
 	<key>NSExtension</key>
 	<dict>
+		<key>NSExtensionFileProviderActions</key>
+		<array>
+			<dict>
+				<key>NSExtensionFileProviderActionActivationRule</key>
+				<string>SUBQUERY(fileproviderItems, $fileproviderItem, $fileproviderItem.userInfo.pinned != YES).@count &gt; 0</string>
+				<key>NSExtensionFileProviderActionIdentifier</key>
+				<string>com.guobin.fnnas.action.pinItem</string>
+				<key>NSExtensionFileProviderActionName</key>
+				<string>固定到本地</string>
+			</dict>
+			<dict>
+				<key>NSExtensionFileProviderActionActivationRule</key>
+				<string>SUBQUERY(fileproviderItems, $fileproviderItem, $fileproviderItem.userInfo.pinned == YES).@count &gt; 0</string>
+				<key>NSExtensionFileProviderActionIdentifier</key>
+				<string>com.guobin.fnnas.action.unpinItem</string>
+				<key>NSExtensionFileProviderActionName</key>
+				<string>取消固定</string>
+			</dict>
+			<dict>
+				<key>NSExtensionFileProviderActionActivationRule</key>
+				<string>SUBQUERY(fileproviderItems, $fileproviderItem, $fileproviderItem.isDownloaded == YES AND $fileproviderItem.userInfo.pinned != YES).@count &gt; 0</string>
+				<key>NSExtensionFileProviderActionIdentifier</key>
+				<string>com.guobin.fnnas.action.evictCache</string>
+				<key>NSExtensionFileProviderActionName</key>
+				<string>释放空间</string>
+			</dict>
+		</array>
+		<key>NSExtensionFileProviderAllowsContextualMenuDownloadEntry</key>
+		<false/>
 		<key>NSExtensionFileProviderDocumentGroup</key>
 		<string>group.com.guobin.fnnas</string>
 		<key>NSExtensionFileProviderSupportsEnumeration</key>

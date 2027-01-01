@@ -40,9 +40,11 @@ final class FnOSItem: NSObject, NSFileProviderItem {
     let isDirectory: Bool
     let byteSize: Int64
     let modified: Date
+    var pinStore: PinStore?
 
     init(identifier: NSFileProviderItemIdentifier, remotePath: String?, name: String,
-         parentID: NSFileProviderItemIdentifier, isDirectory: Bool, size: Int64, mtime: Date) {
+         parentID: NSFileProviderItemIdentifier, isDirectory: Bool, size: Int64, mtime: Date,
+         pinStore: PinStore? = nil) {
         self.identifier = identifier
         self.remotePath = remotePath
         self.name = name
@@ -50,18 +52,21 @@ final class FnOSItem: NSObject, NSFileProviderItem {
         self.isDirectory = isDirectory
         self.byteSize = size
         self.modified = mtime
+        self.pinStore = pinStore
     }
 
-    convenience init(entry: FnOSEntry, identifier: NSFileProviderItemIdentifier, parent: NSFileProviderItemIdentifier) {
+    convenience init(entry: FnOSEntry, identifier: NSFileProviderItemIdentifier, parent: NSFileProviderItemIdentifier,
+                     pinStore: PinStore? = nil) {
         self.init(identifier: identifier, remotePath: entry.path,
                   name: entry.name, parentID: parent,
-                  isDirectory: entry.isDirectory, size: entry.size, mtime: entry.mtime)
+                  isDirectory: entry.isDirectory, size: entry.size, mtime: entry.mtime, pinStore: pinStore)
     }
 
     /// 缓存未命中时的兜底信息（由调用方提供稳定 identifier 与 parentID）
-    static func placeholder(path: String, identifier: NSFileProviderItemIdentifier, parentID: NSFileProviderItemIdentifier) -> FnOSItem {
+    static func placeholder(path: String, identifier: NSFileProviderItemIdentifier, parentID: NSFileProviderItemIdentifier,
+                            pinStore: PinStore? = nil) -> FnOSItem {
         FnOSItem(identifier: identifier, remotePath: path, name: (path as NSString).lastPathComponent,
-                 parentID: parentID, isDirectory: false, size: 0, mtime: Date(timeIntervalSince1970: 0))
+                 parentID: parentID, isDirectory: false, size: 0, mtime: Date(timeIntervalSince1970: 0), pinStore: pinStore)
     }
 
     // MARK: NSFileProviderItem
@@ -89,9 +94,25 @@ final class FnOSItem: NSObject, NSFileProviderItem {
     // capabilities 需要随元数据重新导入才会生效，换元数据代际号强制系统刷新
     private static let metaGen = "m4"
     var itemVersion: NSFileProviderItemVersion {
+        // 固定状态只进 metadataVersion，不进 contentVersion，避免缩略图缓存失效
         NSFileProviderItemVersion(
             contentVersion: Data("\(Self.thumbGen)-\(Int(modified.timeIntervalSince1970))-\(byteSize)".utf8),
-            metadataVersion: Data("\(Self.metaGen)-\(Int(modified.timeIntervalSince1970))-\(byteSize)-\(name)".utf8))
+            metadataVersion: Data("\(Self.metaGen)-\(Int(modified.timeIntervalSince1970))-\(byteSize)-\(name)-pin\(isPinnedByUser ? 1 : 0)".utf8))
+    }
+
+    var isPinnedByUser: Bool { pinStore?.isPinned(identifier) ?? false }
+
+    var userInfo: [AnyHashable: Any]? {
+        if identifier == .rootContainer || identifier == .trashContainer
+            || identifier == .workingSet || parentID == .trashContainer {
+            return ["pinned": false, "pinnable": false]
+        }
+        return ["pinned": isPinnedByUser, "pinnable": true]
+    }
+
+    // 系统据此阻止低磁盘空间驱逐；固定后由 fileproviderd 自动调度下载与后续更新
+    var contentPolicy: NSFileProviderContentPolicy {
+        isPinnedByUser ? .downloadEagerlyAndKeepDownloaded : .inherited
     }
     var isUploaded: Bool { true }
     var isShared: Bool { false }
@@ -119,9 +140,11 @@ final class ItemPathMap {
     private var pathToID: [String: String] = [:]
     private var saveWork: DispatchWorkItem?
     private let fileURL: URL
+    let pinStore: PinStore
 
     init(fileURL: URL) {
         self.fileURL = fileURL
+        self.pinStore = PinStore(fileURL: fileURL.deletingLastPathComponent().appendingPathComponent("pinned-items.json"))
         try? FileManager.default.createDirectory(at: fileURL.deletingLastPathComponent(), withIntermediateDirectories: true)
         if let data = try? Data(contentsOf: fileURL),
            let dict = try? JSONDecoder().decode([String: String].self, from: data) {
@@ -197,6 +220,44 @@ final class ItemPathMap {
         let snapshot = idToPath
         lock.unlock()
         guard let data = try? JSONEncoder().encode(snapshot) else { return }
+        try? data.write(to: fileURL, options: .atomic)
+    }
+}
+
+/// 按账号持久化「固定到本地」的 itemIdentifier 集合
+final class PinStore {
+    private let lock = NSLock()
+    private var pinnedIDs: Set<String>
+    private let fileURL: URL
+
+    init(fileURL: URL) {
+        self.fileURL = fileURL
+        if let data = try? Data(contentsOf: fileURL),
+           let list = try? JSONDecoder().decode([String].self, from: data) {
+            self.pinnedIDs = Set(list)
+        } else {
+            self.pinnedIDs = []
+        }
+    }
+
+    func isPinned(_ identifier: NSFileProviderItemIdentifier) -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        return pinnedIDs.contains(identifier.rawValue)
+    }
+
+    func setPinned(_ pinned: Bool, for identifiers: [NSFileProviderItemIdentifier]) {
+        lock.lock()
+        defer { lock.unlock() }
+        for id in identifiers {
+            if pinned {
+                pinnedIDs.insert(id.rawValue)
+            } else {
+                pinnedIDs.remove(id.rawValue)
+            }
+        }
+        guard let data = try? JSONEncoder().encode(pinnedIDs.sorted()) else { return }
+        try? FileManager.default.createDirectory(at: fileURL.deletingLastPathComponent(), withIntermediateDirectories: true)
         try? data.write(to: fileURL, options: .atomic)
     }
 }
