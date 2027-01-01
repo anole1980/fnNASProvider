@@ -11,6 +11,16 @@ struct FnOSConfig: Codable, Equatable {
     var username: String
     var password: String
     var settings: ProviderSettings? = nil
+    var fnId: String? = nil
+
+    var effectiveFnId: String? {
+        guard let raw = fnId?.trimmingCharacters(in: .whitespacesAndNewlines), !raw.isEmpty else { return nil }
+        return raw
+    }
+
+    var displayAddressLabel: String {
+        effectiveFnId ?? host
+    }
 }
 
 // MARK: - 文件条目
@@ -31,6 +41,7 @@ enum FnOSError: LocalizedError {
     case badResponse(String)
     case remoteError(Int, String?)
     case transport(String)
+    case endpointMismatch
 
     var isAuthError: Bool {
         if case .remoteError(131072, _) = self { return true }
@@ -54,6 +65,7 @@ enum FnOSError: LocalizedError {
         case .notLoggedIn: return "未登录"
         case .badResponse(let s): return "响应异常: \(s)"
         case .transport(let s): return "连接异常: \(s)"
+        case .endpointMismatch: return "连接目标不是目标 FN ID 对应的 NAS（设备指纹不符）"
         case .remoteError(let code, let msg):
             let known: [Int: String] = [
                 4100: "文件或目录不存在", 4101: "无效的文件名或路径", 4102: "已存在",
@@ -92,10 +104,29 @@ final class FnOSClient: NSObject, URLSessionWebSocketDelegate, URLSessionDownloa
         settingsProvider?() ?? ProviderSettings.effective(config.settings)
     }
 
-    init(config: FnOSConfig, settingsProvider: (() -> ProviderSettings)? = nil) {
+    private let accountID: String?
+    private(set) var activeEndpoint: ResolvedEndpoint?
+    private var activeTransfers = 0
+    private var optimizerTask: Task<Void, Never>?
+
+    init(config: FnOSConfig, accountID: String? = nil, settingsProvider: (() -> ProviderSettings)? = nil) {
         self.config = config
+        self.accountID = accountID
         self.settingsProvider = settingsProvider
         super.init()
+    }
+
+    private var baseAuthority: String {
+        if let ep = activeEndpoint { return ep.authority }
+        let h = config.host.contains(":") && !config.host.hasPrefix("[") ? "[\(config.host)]" : config.host
+        return config.port == 443 ? h : "\(h):\(config.port)"
+    }
+    private var httpBase: String { "https://\(baseAuthority)" }
+    private var wsBase: String { "wss://\(baseAuthority)" }
+    private var authCookieHeader: String {
+        let base = "fnos-token=\(token)"
+        if let extra = activeEndpoint?.cookies, !extra.isEmpty { return "\(base); \(extra)" }
+        return base
     }
 
     private func makeSession() -> URLSession {
@@ -136,8 +167,18 @@ final class FnOSClient: NSObject, URLSessionWebSocketDelegate, URLSessionDownloa
     // MARK: 登录
 
     private func openWebSocket() throws -> URLSessionWebSocketTask {
-        let url = URL(string: "wss://\(config.host):\(config.port)/websocket?type=main")!
-        let task = wsSession.webSocketTask(with: url)
+        guard let url = URL(string: "\(wsBase)/websocket?type=main") else {
+            throw FnOSError.transport("WebSocket 地址无效")
+        }
+        var req = URLRequest(url: url)
+        if activeEndpoint?.kind == "relay", let fnId = config.effectiveFnId {
+            req.setValue("https://fnos.net", forHTTPHeaderField: "Origin")
+            req.setValue("https://fnos.net/\(fnId)/", forHTTPHeaderField: "Referer")
+            if let extra = activeEndpoint?.cookies, !extra.isEmpty {
+                req.setValue(extra, forHTTPHeaderField: "Cookie")
+            }
+        }
+        let task = wsSession.webSocketTask(with: req)
         task.resume()
         return task
     }
@@ -210,7 +251,58 @@ final class FnOSClient: NSObject, URLSessionWebSocketDelegate, URLSessionDownloa
     }
 
     func login() async throws {
+        guard let fnId = config.effectiveFnId else {
+            try await loginOnCurrentEndpoint()
+            return
+        }
+
+        var candidates = await FNConnectResolver.shared.orderedCandidates(fnId: fnId)
+        guard !candidates.isEmpty else {
+            throw FnOSError.transport("FN ID \(fnId) 未找到可用连接通道")
+        }
+        // 当前已在局域网直连时优先保持原端点，避免多网卡场景来回跳
+        if let cur = activeEndpoint, cur.kind == "lan", let idx = candidates.firstIndex(of: cur), idx != 0 {
+            candidates.remove(at: idx)
+            candidates.insert(cur, at: 0)
+        }
+
+        let expectedMachine = FNConnectResolver.shared.cachedEntry(for: fnId)?.machineID
+        var lastError: Error = FnOSError.transport("无可用端点")
+        for ep in candidates {
+            activeEndpoint = ep
+            do {
+                let machineID = try await loginOnCurrentEndpoint()
+                if let expected = expectedMachine, !expected.isEmpty,
+                   let got = machineID, !got.isEmpty, expected != got, ep.kind != "relay" {
+                    wsTask?.cancel(with: .goingAway, reason: nil)
+                    token = ""
+                    secretRaw = Data()
+                    throw FnOSError.endpointMismatch
+                }
+                Self.log.info("FN ID 通道已连接: \(ep.channelSummary, privacy: .public)")
+                FNConnectResolver.shared.recordSuccess(fnId: fnId, machineID: machineID,
+                                                       endpoints: [ep] + candidates.filter { $0 != ep })
+                if let accountID {
+                    SharedConfig.saveChannelStatus(accountID: accountID, status: ChannelStatus(
+                        kind: ep.kind, channel: ep.channelName, endpoint: ep.host,
+                        updatedAt: Date().timeIntervalSince1970))
+                }
+                startChannelOptimizer(fnId: fnId)
+                return
+            } catch {
+                lastError = error
+                Self.log.error("FN ID 候选 \(ep.host, privacy: .public) 登录失败: \(String(describing: error), privacy: .public)")
+            }
+        }
+        activeEndpoint = nil
+        throw lastError
+    }
+
+    @discardableResult
+    private func loginOnCurrentEndpoint() async throws -> String? {
         wsTask?.cancel(with: .goingAway, reason: nil)
+        token = ""
+        secretRaw = Data()
         wsTask = try openWebSocket()
 
         // 1. RSA 公钥
@@ -261,6 +353,44 @@ final class FnOSClient: NSObject, URLSessionWebSocketDelegate, URLSessionDownloa
         secretRaw = try Self.aesCBC(data: encSecret, key: aesKey, iv: iv, encrypt: false)
         Self.log.info("登录成功 uid=\(self.uid, privacy: .public)")
         startPing()
+        return obj["machineId"] as? String
+    }
+
+    /// 处于 relay 时后台定期检查局域网直连是否恢复，空闲时自动回切。
+    private func startChannelOptimizer(fnId: String) {
+        optimizerTask?.cancel()
+        optimizerTask = nil
+        guard activeEndpoint?.kind == "relay",
+              ProcessInfo.processInfo.environment["FNCONNECT_FORCE_RELAY"] != "1" else { return }
+        optimizerTask = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: 45_000_000_000)
+                guard let self, !Task.isCancelled else { return }
+                guard self.activeEndpoint?.kind == "relay" else { return }
+                let busy: Bool = self.lock.withLock {
+                    self.activeTransfers > 0 || !self.pending.isEmpty
+                }
+                if busy { continue }
+                let lanCands = await FNConnectResolver.shared.orderedCandidates(fnId: fnId, lanOnly: true)
+                guard let lan = lanCands.first(where: { $0.kind == "lan" }) else { continue }
+                let prevEndpoint = self.activeEndpoint
+                self.activeEndpoint = lan
+                do {
+                    _ = try await self.loginOnCurrentEndpoint()
+                    Self.log.info("已回切局域网直连: \(lan.host, privacy: .public)")
+                    if let aid = self.accountID {
+                        SharedConfig.saveChannelStatus(accountID: aid, status: ChannelStatus(
+                            kind: lan.kind, channel: lan.channelName, endpoint: lan.host,
+                            updatedAt: Date().timeIntervalSince1970))
+                    }
+                    return
+                } catch {
+                    Self.log.error("局域网回切失败，保持中转: \(String(describing: error), privacy: .public)")
+                    self.activeEndpoint = prevEndpoint
+                    _ = try? await self.loginOnCurrentEndpoint()
+                }
+            }
+        }
     }
 
     private var pingTask: Task<Void, Never>?
@@ -292,7 +422,9 @@ final class FnOSClient: NSObject, URLSessionWebSocketDelegate, URLSessionDownloa
             } catch {
                 let e = error
                 // 远端业务错误（权限/不存在/参数等）直接抛出；传输层/会话错误重连后重试
-                if let f = e as? FnOSError, !(f.isTransport || f.isSessionError) { throw e }
+                if let f = e as? FnOSError, !(f.isTransport || f.isSessionError) {
+                    if case .notLoggedIn = f {} else { throw e }
+                }
                 lastError = e
                 if attempt == 3 { break }
                 Self.log.error("rpc \(req, privacy: .public) 第\(attempt)次失败(\(String(describing: lastError), privacy: .public))，重连重试")
@@ -409,14 +541,29 @@ final class FnOSClient: NSObject, URLSessionWebSocketDelegate, URLSessionDownloa
               let uri = arr.first?["uri"] as? String else {
             throw FnOSError.badResponse("未取得下载地址")
         }
-        return URL(string: "https://\(config.host):\(config.port)\(uri)")!
+        if uri.hasPrefix("http://") || uri.hasPrefix("https://") {
+            // 服务端若返回绝对 URI，替换 authority 为当前活动通道，避免 relay 下返回不可达的内网地址
+            if var comps = URLComponents(string: uri),
+               let base = URLComponents(string: httpBase) {
+                comps.scheme = base.scheme
+                comps.host = base.host
+                comps.port = base.port
+                if let u = comps.url { return u }
+            }
+        }
+        guard let u = URL(string: "\(httpBase)\(uri)") else {
+            throw FnOSError.badResponse("下载地址无效")
+        }
+        return u
     }
 
     func download(to fileURL: URL, remotePath: String, resumeFrom: Int64 = 0, progress: Progress? = nil,
                   expectedSize: Int64? = nil) async throws {
+        lock.withLock { activeTransfers += 1 }
+        defer { lock.withLock { activeTransfers -= 1 } }
         let url = try await downloadURL(for: remotePath)
         var req = URLRequest(url: url)
-        req.setValue("fnos-token=\(token)", forHTTPHeaderField: "Cookie")
+        req.setValue(authCookieHeader, forHTTPHeaderField: "Cookie")
         if resumeFrom > 0 {
             req.setValue("bytes=\(resumeFrom)-", forHTTPHeaderField: "Range")
         }
@@ -433,7 +580,7 @@ final class FnOSClient: NSObject, URLSessionWebSocketDelegate, URLSessionDownloa
             }
             urlSessionTask = task
             if let progress {
-                lock.lock(); progressHandlers[task.taskIdentifier] = progress; lock.unlock()
+                lock.withLock { progressHandlers[task.taskIdentifier] = progress }
                 // 系统取消（如请求进程退出）时立即中断传输
                 progress.cancellationHandler = { task.cancel() }
             }
@@ -441,7 +588,7 @@ final class FnOSClient: NSObject, URLSessionWebSocketDelegate, URLSessionDownloa
         }
         defer {
             if let t = urlSessionTask {
-                lock.lock(); progressHandlers.removeValue(forKey: t.taskIdentifier); lock.unlock()
+                _ = lock.withLock { progressHandlers.removeValue(forKey: t.taskIdentifier) }
             }
         }
         guard let http = response as? HTTPURLResponse,
@@ -492,10 +639,12 @@ final class FnOSClient: NSObject, URLSessionWebSocketDelegate, URLSessionDownloa
 
     /// 按字节区间下载（Range 请求），返回数据。服务器不支持 Range 或区间越界时抛错。
     func downloadRange(remotePath: String, start: Int64, maxLength: Int64) async throws -> Data {
+        lock.withLock { activeTransfers += 1 }
+        defer { lock.withLock { activeTransfers -= 1 } }
         let url = try await downloadURL(for: remotePath)
         var req = URLRequest(url: url)
         req.timeoutInterval = TimeInterval(effectiveSettings.partialTimeoutSec)
-        req.setValue("fnos-token=\(token)", forHTTPHeaderField: "Cookie")
+        req.setValue(authCookieHeader, forHTTPHeaderField: "Cookie")
         req.setValue("bytes=\(start)-\(start + maxLength - 1)", forHTTPHeaderField: "Range")
         let (tmpURL, response) = try await httpSession.download(for: req)
         guard let http = response as? HTTPURLResponse else {
@@ -522,6 +671,8 @@ final class FnOSClient: NSObject, URLSessionWebSocketDelegate, URLSessionDownloa
     /// 分块上传（第一块走临时路径，后续块带 Trim-From 偏移走最终路径），
     /// 块失败时按远端实际大小自动续传，最多重试 5 次。
     func upload(localURL: URL, destPath: String) async throws {
+        lock.withLock { activeTransfers += 1 }
+        defer { lock.withLock { activeTransfers -= 1 } }
         let attr = try FileManager.default.attributesOfItem(atPath: localURL.path)
         let size = (attr[.size] as? NSNumber)?.int64Value ?? 0
         let mtime = (attr[.modificationDate] as? Date)?.timeIntervalSince1970 ?? Date().timeIntervalSince1970
@@ -565,7 +716,7 @@ final class FnOSClient: NSObject, URLSessionWebSocketDelegate, URLSessionDownloa
 
     /// 获取缩略图（/thumb/getIcon，size: list|medium|big；小尺寸 list 可能 404，调用方需容错）
     func thumbnail(for path: String, quality: String) async throws -> Data {
-        var comps = URLComponents(string: "https://\(config.host):\(config.port)/thumb/getIcon")!
+        var comps = URLComponents(string: "\(httpBase)/thumb/getIcon")!
         comps.queryItems = [
             URLQueryItem(name: "path", value: path),
             URLQueryItem(name: "size", value: quality),
@@ -573,6 +724,7 @@ final class FnOSClient: NSObject, URLSessionWebSocketDelegate, URLSessionDownloa
         ]
         var req = URLRequest(url: comps.url!)
         req.timeoutInterval = TimeInterval(effectiveSettings.requestTimeoutSec)
+        req.setValue(authCookieHeader, forHTTPHeaderField: "Cookie")
         let (data, response) = try await httpSession.data(for: req)
         guard let http = response as? HTTPURLResponse, http.statusCode == 200 else {
             let code = (response as? HTTPURLResponse)?.statusCode ?? -1
@@ -620,7 +772,7 @@ final class FnOSClient: NSObject, URLSessionWebSocketDelegate, URLSessionDownloa
 
         let enc = Self.jsEncodeURI(trimPath)
         let sign = try Self.hmacSHA256Base64(Data(enc.utf8), key: secretRaw)
-        var req = URLRequest(url: URL(string: "https://\(config.host):\(config.port)/upload")!)
+        var req = URLRequest(url: URL(string: "\(httpBase)/upload")!)
         req.httpMethod = "POST"
         req.timeoutInterval = 300
         req.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")

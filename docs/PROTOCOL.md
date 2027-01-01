@@ -173,7 +173,17 @@ GET /thumb/getVideoMeta?path=...&token=...     → {"code":1,"msg":"file type is
 
 `/tmp/fnos_probe.py`、`/tmp/fnos_lib.py`（Python 原型，WS 登录 + 签名 + ls/download/upload/rm 全链路通过）。
 
-## 10. 缩略图与 createItem 磁盘导入契约（2026-12-27 实测）
+## 10. FN ID / FN Connect（2026-12-31 实测）
+
+- 定位：`POST https://fnos.net/api/v1/fn/con`，紧凑 JSON `{"fnId":"..."}`。
+  请求头：`authx: nonce=<6位>&timestamp=<ms>&sign=<MD5(prefix_/api/v1/fn/con_nonce_ts_md5(body)_apiKey)>`（prefix/apiKey 同第 7 节），`fn-sign` 为 ``SHA256("trim_connect`<fnId>`<ts>`anna")``（字符串内含反引号，`<fnId>` 与 `<ts>` 为占位），以及 `Origin: https://fnos.net`、`Referer: https://fnos.net/<fnId>/`。
+- 返回 `data`：`fn`（中转域名数组，如 `xxx.5ddd.com`）、`ipv4`（局域网 IP）、`publicIpv4`/`publicIpv6`、`ddns`、`port.httpsPort`（NAS 直连端口，通常 5667）。
+- **中转地址固定 `https://<fnHost>`（443 端口），绝不拼 `httpsPort`**；WSS 为 `wss://<fnHost>/websocket?type=main`，建议带 `Origin`/`Referer` 头。中转直连返回 HTTP 200（非 302），WS 登录/HMAC 签名 RPC/HTTP Range（`Cookie: fnos-token=<token>`）与直连完全一致。`https://fnos.net/<fnId>/api/...` **不是** API 代理。
+- 轻量存活探测：`GET https://<候选>/trimcon` → HTTP 200 且空 body（直连与中转一致）。
+- 客户端策略（`FNConnectResolver` + `FnOSClient`）：配置 `fnId` 非空即 FN ID 模式；按 **局域网直连 > 公网/DDNS 直连 > 中转** 并发 `/trimcon` 探测后依序尝试登录（直连探测绕过系统代理），用登录返回的 `machineId` 与 `fnconnect-cache.json` 首次记录比对防止串到同网段别的 NAS；处于中转时每 45s 空闲（无传输且无 pending RPC）复查局域网并自动回切；状态写 `accounts/<id>/channel-status.json` sidecar，不改 `config.json` mtime。
+- 调试环境变量：`FNCONNECT_FORCE_RELAY=1` 强制只走中转。宿主 CLI 只读验证：`FnNAS --probe-fnconnect <fnId>`（复用 `--account` 凭据，不改配置）。
+
+## 11. 缩略图与 createItem 磁盘导入契约（2026-12-27 实测）
 
 - `/thumb/getIcon` 各档位生成情况因文件而异（实测同一批文件 `list`/`small` 404 但 `big`/`medium` 200，另有文件仅 `list` 1.2KB 存在）。`fetchThumbData` 必须遍历完整候选档位回退，`thumbPreferredQuality` 只能提到队首不能截断为单元素列表；`fetchThumbnails` 回传 nil 会被系统按 `contentVersion` 负缓存，清缓存优先用 `qlmanage -r cache` 并重启 `ThumbnailsAgent`/`quicklookd`——**不要**全量递增 `thumbGen`/`metaGen`，否则数千已挂载条目 `contentVersion`/`metadataVersion` 与磁盘 VFS 快照版本不一致，触发大面积 `itemChangedDuringPropagation` 与 `disk <-> FSSnapshot` 不一致（FPCK 实测 6074/6213 报错）。
 - 调 `NSFileProviderManager` 前若系统域能力缓存异常（只走本地分片不调 `fetchThumbnails`），重启 `fileproviderd` 可恢复域级会话协商。

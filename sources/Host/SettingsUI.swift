@@ -190,8 +190,10 @@ private final class FlippedDocView: NSView {
 
 private final class AddSheetRefs {
     let note = NSTextField()
+    let modeSeg = NSSegmentedControl(labels: ["IP / 域名", "FN ID 远程"], trackingMode: .selectOne, target: nil, action: nil)
     let host = NSTextField()
     let port = NSTextField(string: "5667")
+    let colon = NSTextField(labelWithString: ":")
     let user = NSTextField()
     let pass = NSSecureTextField()
     let mountName = NSTextField()
@@ -231,6 +233,10 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
             ?? "飞牛NAS"
     }
     private var addSheetRefs: AddSheetRefs?
+    private var hostModeIsFnId = false
+    private var savedHostText = ""
+    private var savedFnIdText = ""
+    private weak var accountColonLabel: NSTextField?
     private weak var addSheetWindow: NSWindow?
 
     private let tabTitles = ["账户与连接", "Finder 与挂载", "传输与流式", "缩略图与预览", "高级与维护"]
@@ -716,25 +722,55 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
                     infoRow("挂载目录", currentMountPath()),
                 ], note: namingNote + (selectedAccountID == AccountStore.defaultAccountID ? "默认域保留原域标识与原文件视图。" : ""))
 
-                let hostF = makeText(nil, key: "host", width: 200, initial: accountConfig?.host ?? "")
+                hostModeIsFnId = accountConfig?.effectiveFnId != nil
+                savedHostText = accountConfig?.host ?? ""
+                savedFnIdText = accountConfig?.fnId ?? ""
+                let hostF = makeText(nil, key: "host", width: 220,
+                                     initial: hostModeIsFnId ? savedFnIdText : savedHostText)
                 let portF = makeText(nil, key: "port", width: 84, initial: String(accountConfig?.port ?? 5667))
                 let userF = makeText(nil, key: "user", width: 280, initial: accountConfig?.username ?? "")
                 let passF = makeSecure(nil, width: 280, initial: accountConfig?.password ?? "")
-                hostF.placeholderString = "192.168.x.x 或域名"
+                hostF.placeholderString = hostModeIsFnId ? "输入 FN ID（如 photon）" : "192.168.x.x 或域名"
+                portF.isHidden = hostModeIsFnId
+
+                let modeSeg = NSSegmentedControl(labels: ["IP / 域名", "FN ID 远程"], trackingMode: .selectOne,
+                                                 target: self, action: #selector(connModeChanged(_:)))
+                modeSeg.font = .systemFont(ofSize: 12)
+                modeSeg.selectedSegment = hostModeIsFnId ? 1 : 0
+                modeSeg.translatesAutoresizingMaskIntoConstraints = false
 
                 let colonLbl = NSTextField(labelWithString: ":")
                 colonLbl.font = .systemFont(ofSize: 13, weight: .medium)
                 colonLbl.textColor = .secondaryLabelColor
+                colonLbl.isHidden = hostModeIsFnId
+                accountColonLabel = colonLbl
                 let hostPortStack = NSStackView(views: [hostF, colonLbl, portF])
                 hostPortStack.orientation = .horizontal
                 hostPortStack.spacing = 6
                 hostPortStack.alignment = .centerY
-                hostPortStack.translatesAutoresizingMaskIntoConstraints = false
+
+                let connStack = NSStackView(views: [modeSeg, hostPortStack])
+                connStack.orientation = .vertical
+                connStack.alignment = .leading
+                connStack.spacing = 8
+                connStack.translatesAutoresizingMaskIntoConstraints = false
+
+                let channelText: String = {
+                    guard let cfg = accountConfig else { return "—" }
+                    if cfg.effectiveFnId != nil {
+                        if let st = SharedConfig.loadChannelStatus(accountID: selectedAccountID) {
+                            return "\(st.channel) (\(st.endpoint))"
+                        }
+                        return "尚未连接（启用后自动显示当前通道）"
+                    }
+                    return "手动直连 (\(cfg.host):\(cfg.port))"
+                }()
 
                 addCard("服务器与登录凭证", [
-                    fieldRow("主机与端口", "fnOS 局域网 IP 或域名，默认端口 5667", hostPortStack),
+                    fieldRow("连接方式与地址", "FN ID 优先局域网/公网直连，不可达时走中转并自动回切", connStack),
                     fieldRow("用户名", "决定挂载可访问的存储目录", userF),
                     fieldRow("密码", "留空则沿用已保存密码", passF),
+                    infoRow("当前通道", channelText),
                 ], note: "凭证仅写入 accounts/\(selectedAccountID)/config.json（0600）；回车静默保存，保存后约 2 秒热生效。",
                    footerLeft: [makeButton("卸载本账号挂载", #selector(disconnectPressed), destructive: true)],
                    footerRight: [
@@ -832,8 +868,21 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
             let openB = makeAccountButton("在 Finder 中显示", #selector(openAccountMountPressed), accountID: acc.id)
             let removeB = makeAccountButton("移除账号…", #selector(removeAccountPressed), accountID: acc.id, destructive: true)
 
+            let serverText = cfg.map { c -> String in
+                if let fnId = c.effectiveFnId { return "\(c.username) @ FN ID: \(fnId)" }
+                return "\(c.username) @ \(c.host):\(c.port)"
+            } ?? "（尚未保存凭证）"
+            let channelText: String = {
+                guard let c = cfg else { return "—" }
+                if c.effectiveFnId == nil { return "手动直连" }
+                if let st = SharedConfig.loadChannelStatus(accountID: acc.id) {
+                    return "\(st.channel) (\(st.endpoint))"
+                }
+                return "尚未连接"
+            }()
             addCard(acc.label, [
-                infoRow("服务器", cfg.map { "\($0.username) @ \($0.host):\($0.port)" } ?? "（尚未保存凭证）"),
+                infoRow("服务器", serverText),
+                infoRow("当前通道", channelText),
                 infoRow("挂载目录", mp),
                 infoRow("域标识", acc.domainID),
             ], note: (acc.id == AccountStore.defaultAccountID ? "默认域平滑迁移账号 · " : "") + "域显示名：\(acc.displayName)",
@@ -966,15 +1015,45 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
         saveOrConnectFromFields(reconnect: true)
     }
 
+    @objc private func connModeChanged(_ sender: NSSegmentedControl) {
+        let toFnId = sender.selectedSegment == 1
+        guard toFnId != hostModeIsFnId else { return }
+        if hostModeIsFnId {
+            savedFnIdText = app.hostField.stringValue
+            app.hostField.stringValue = savedHostText
+            app.hostField.placeholderString = "192.168.x.x 或域名"
+        } else {
+            savedHostText = app.hostField.stringValue
+            app.hostField.stringValue = savedFnIdText
+            app.hostField.placeholderString = "输入 FN ID（如 photon）"
+        }
+        hostModeIsFnId = toFnId
+        app.portField?.isHidden = toFnId
+        accountColonLabel?.isHidden = toFnId
+    }
+
+    private func currentConnectionInput() -> (host: String, port: Int, fnId: String?) {
+        let raw = app.hostField?.stringValue.trimmingCharacters(in: .whitespaces) ?? ""
+        if hostModeIsFnId {
+            let p = Int(app.portField?.stringValue ?? "") ?? 5667
+            return ("", p, raw.isEmpty ? nil : raw)
+        }
+        let port = Int(app.portField?.stringValue ?? "") ?? -1
+        return (raw, port, nil)
+    }
+
     private func saveOrConnectFromFields(reconnect: Bool) {
-        guard let port = Int(app.portField.stringValue) else {
+        let input = currentConnectionInput()
+        if input.fnId == nil, input.port <= 0 {
             app.setStatus("端口无效，未保存", .red); return
         }
-        let label = labelField?.stringValue ?? currentAccountRecord()?.label ?? app.hostField.stringValue
+        let fallbackLabel = input.fnId ?? input.host
+        let label = labelField?.stringValue ?? currentAccountRecord()?.label ?? fallbackLabel
         let displayName = displayNameField?.stringValue ?? currentAccountRecord()?.displayName ?? ""
         app.setStatus(reconnect ? "正在测试登录并启用本账号…" : "正在保存本账号配置…", .secondaryLabelColor)
-        app.saveOrConnectAccount(accountID: selectedAccountID, host: app.hostField.stringValue, port: port,
+        app.saveOrConnectAccount(accountID: selectedAccountID, host: input.host, port: input.port,
                                  username: app.userField.stringValue, password: app.passField.stringValue,
+                                 fnId: input.fnId,
                                  label: label, displayName: displayName, reconnect: reconnect) { [weak self] ok, msg in
             guard let self else { return }
             self.app.setStatus(msg, ok ? .systemGreen : .systemRed)
@@ -1154,6 +1233,8 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
                 "enabled": acc.enabled,
                 "host": cfg?.host ?? "",
                 "port": cfg?.port ?? 0,
+                "fnId": cfg?.effectiveFnId ?? "",
+                "channel": SharedConfig.loadChannelStatus(accountID: acc.id).map { "\($0.channel) (\($0.endpoint))" } ?? "",
                 "username": cfg?.username ?? "",
                 "password": cfg == nil ? "" : "***",
                 "mountPath": AccountStore.mountPath(forAccountID: acc.id) ?? "",
@@ -1236,13 +1317,23 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
         subLabel.font = .systemFont(ofSize: 12)
         subLabel.textColor = .secondaryLabelColor
 
-        let colonLbl = NSTextField(labelWithString: ":")
-        colonLbl.font = .systemFont(ofSize: 13, weight: .medium)
-        colonLbl.textColor = .secondaryLabelColor
-        let hostPort = NSStackView(views: [refs.host, colonLbl, refs.port])
+        refs.modeSeg.font = .systemFont(ofSize: 12)
+        refs.modeSeg.selectedSegment = 0
+        refs.modeSeg.target = self
+        refs.modeSeg.action = #selector(addSheetModeChanged(_:))
+        refs.modeSeg.translatesAutoresizingMaskIntoConstraints = false
+
+        refs.colon.font = .systemFont(ofSize: 13, weight: .medium)
+        refs.colon.textColor = .secondaryLabelColor
+        let hostPort = NSStackView(views: [refs.host, refs.colon, refs.port])
         hostPort.orientation = .horizontal
         hostPort.spacing = 6
         hostPort.alignment = .centerY
+
+        let connStack = NSStackView(views: [refs.modeSeg, hostPort])
+        connStack.orientation = .vertical
+        connStack.alignment = .leading
+        connStack.spacing = 8
 
         let card = SettingsCardView()
         let cardStack = NSStackView()
@@ -1260,7 +1351,7 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
         ])
         let formRows: [NSView] = [
             sheetRow("账号备注名", "显示在左侧账号列表中", refs.note),
-            sheetRow("主机与端口", "fnOS 局域网 IP 或域名，默认端口 5667", hostPort),
+            sheetRow("连接地址", "IP 模式填主机端口；FN ID 模式填 FN ID 即可", connStack),
             sheetRow("用户名", "决定可访问的存储目录", refs.user),
             sheetRow("密码", "仅写入本账号 config.json（0600）", refs.pass),
             sheetRow("域显示名", "目录后缀与多账号侧边栏后缀（勿含 / :）", refs.mountName),
@@ -1344,6 +1435,14 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
         if !note.isEmpty { refs.mountName.stringValue = "飞牛NAS - \(note)" }
     }
 
+    @objc private func addSheetModeChanged(_ sender: NSSegmentedControl) {
+        guard let refs = addSheetRefs else { return }
+        let fnIdMode = sender.selectedSegment == 1
+        refs.port.isHidden = fnIdMode
+        refs.colon.isHidden = fnIdMode
+        refs.host.placeholderString = fnIdMode ? "输入 FN ID（如 photon）" : "192.168.x.x 或域名"
+    }
+
     @objc private func sheetMountEdited() {
         addSheetRefs?.mountEditedManually = true
     }
@@ -1357,36 +1456,40 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
     @objc private func submitAddSheet() {
         guard let refs = addSheetRefs else { return }
         let label = refs.note.stringValue.trimmingCharacters(in: .whitespaces)
+        let isFnId = refs.modeSeg.selectedSegment == 1
         let host = refs.host.stringValue.trimmingCharacters(in: .whitespaces)
         let user = refs.user.stringValue.trimmingCharacters(in: .whitespaces)
         let pass = refs.pass.stringValue
         let displayName = refs.mountName.stringValue.trimmingCharacters(in: .whitespaces)
-        let mountAuto = label.isEmpty ? "" : "飞牛NAS - \(label)"
+        let mountAuto = label.isEmpty ? "飞牛NAS - \(host)" : "飞牛NAS - \(label)"
         let finalDisplay = displayName.isEmpty ? mountAuto : displayName
 
-        guard !host.isEmpty, !user.isEmpty, !pass.isEmpty, let port = Int(refs.port.stringValue), port > 0 else {
-            refs.status.stringValue = "请完整填写主机、有效端口、用户名和密码。"
+        let port = Int(refs.port.stringValue) ?? 5667
+        guard !host.isEmpty, !user.isEmpty, !pass.isEmpty, (isFnId || (port > 0 && port <= 65535)) else {
+            refs.status.stringValue = isFnId ? "请完整填写 FN ID、用户名和密码。" : "请完整填写主机、有效端口、用户名和密码。"
             refs.status.textColor = .systemRed
             return
         }
         let id = UUID().uuidString.replacingOccurrences(of: "-", with: "").lowercased()
         let domainID = "com.guobin.fnnas.acct.\(id)"
-        if let err = AccountStore.validateNewAccount(label: label.isEmpty ? host : label, domainID: domainID, displayName: finalDisplay) {
+        let finalLabel = label.isEmpty ? host : label
+        if let err = AccountStore.validateNewAccount(label: finalLabel, domainID: domainID, displayName: finalDisplay) {
             refs.status.stringValue = err
             refs.status.textColor = .systemRed
             return
         }
 
-        refs.status.stringValue = "正在测试登录 \(host):\(port)…"
+        refs.status.stringValue = isFnId ? "正在通过 FN ID 定位并登录 \(host)…" : "正在测试登录 \(host):\(port)…"
         refs.status.textColor = .secondaryLabelColor
-        var cfg = FnOSConfig(host: host, port: port, username: user, password: pass)
+        var cfg = FnOSConfig(host: isFnId ? "" : host, port: isFnId ? 5667 : port,
+                             username: user, password: pass, fnId: isFnId ? host : nil)
         cfg.settings = refs.copyParams.state == .on ? settings : .defaults
 
         Task {
             do {
-                let client = FnOSClient(config: cfg)
+                let client = FnOSClient(config: cfg, accountID: id)
                 try await client.login()
-                let acc = AccountInfo(id: id, label: label.isEmpty ? host : label, domainID: domainID,
+                let acc = AccountInfo(id: id, label: finalLabel, domainID: domainID,
                                       displayName: finalDisplay, enabled: true)
                 try SharedConfig.save(cfg, accountID: id)
                 AccountStore.mutateAccounts { $0.append(acc) }
@@ -1429,12 +1532,16 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
     private func saveSettings() {
         var cfg = accountConfig ?? loadConfigForAccount(selectedAccountID) ?? FnOSConfig(host: "", port: 5667, username: "", password: "")
         // 若凭证输入框已有新内容则一并更新，但不因下拉框改动覆盖其他账号字段
-        if let host = app.hostField?.stringValue, !host.trimmingCharacters(in: .whitespaces).isEmpty {
-            cfg.host = host.trimmingCharacters(in: .whitespaces)
-            if let p = Int(app.portField.stringValue) { cfg.port = p }
-            if !app.userField.stringValue.isEmpty { cfg.username = app.userField.stringValue.trimmingCharacters(in: .whitespaces) }
-            if !app.passField.stringValue.isEmpty { cfg.password = app.passField.stringValue }
+        if page == .accountTab, currentTab == 0, app.hostField != nil {
+            let input = currentConnectionInput()
+            if input.fnId != nil || !input.host.isEmpty {
+                cfg.host = input.host
+                cfg.port = input.fnId != nil ? 5667 : input.port
+                cfg.fnId = input.fnId
+            }
         }
+        if let hf = app.userField, !hf.stringValue.isEmpty { cfg.username = hf.stringValue.trimmingCharacters(in: .whitespaces) }
+        if let pf = app.passField, !pf.stringValue.isEmpty { cfg.password = pf.stringValue }
         cfg.settings = settings
         do {
             try SharedConfig.save(cfg, accountID: selectedAccountID)
@@ -1815,11 +1922,12 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
     @objc private func textEdited(_ sender: NSTextField) {
         // 仅凭证输入框回车时静默保存；备注名与显示名由按钮统一保存
         guard let key = sender.identifier?.rawValue, ["host", "port", "user", "password"].contains(key) else { return }
-        let host = app.hostField.stringValue.trimmingCharacters(in: .whitespaces)
-        guard !host.isEmpty, let port = Int(app.portField.stringValue) else { return }
-        var cfg = loadConfigForAccount(selectedAccountID) ?? FnOSConfig(host: host, port: port, username: "", password: "")
-        cfg.host = host
-        cfg.port = port
+        let input = currentConnectionInput()
+        guard input.fnId != nil || (!input.host.isEmpty && input.port > 0) else { return }
+        var cfg = loadConfigForAccount(selectedAccountID) ?? FnOSConfig(host: input.host, port: input.port, username: "", password: "")
+        cfg.host = input.host
+        cfg.port = input.fnId != nil ? 5667 : input.port
+        cfg.fnId = input.fnId
         cfg.username = app.userField.stringValue.trimmingCharacters(in: .whitespaces)
         if !app.passField.stringValue.isEmpty { cfg.password = app.passField.stringValue }
         cfg.settings = settings

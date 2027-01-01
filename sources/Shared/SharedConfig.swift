@@ -1,5 +1,12 @@
 import Foundation
 
+struct ChannelStatus: Codable {
+    var kind: String
+    var channel: String
+    var endpoint: String
+    var updatedAt: TimeInterval
+}
+
 /// 宿主 App 与扩展共享的配置存取。
 /// 扩展（沙箱）NSHomeDirectory() 即自己的容器 Data 目录；
 /// 宿主（非沙箱）直接读写扩展容器内的固定路径。
@@ -21,6 +28,22 @@ enum SharedConfig {
 
     static func configPath(accountID: String) -> String {
         accountDir(accountID) + "/config.json"
+    }
+
+    static func channelStatusPath(accountID: String) -> String {
+        accountDir(accountID) + "/channel-status.json"
+    }
+
+    static func saveChannelStatus(accountID: String, status: ChannelStatus) {
+        let dir = accountDir(accountID)
+        try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
+        guard let data = try? JSONEncoder().encode(status) else { return }
+        try? data.write(to: URL(fileURLWithPath: channelStatusPath(accountID: accountID)), options: .atomic)
+    }
+
+    static func loadChannelStatus(accountID: String) -> ChannelStatus? {
+        guard let data = FileManager.default.contents(atPath: channelStatusPath(accountID: accountID)) else { return nil }
+        return try? JSONDecoder().decode(ChannelStatus.self, from: data)
     }
 
     static func load() -> FnOSConfig? {

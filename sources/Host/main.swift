@@ -14,7 +14,7 @@ func domainFor(account: AccountInfo) -> NSFileProviderDomain {
 }
 
 func legacyDomainID(for config: FnOSConfig) -> String {
-    domainIDPrefix + "\(config.host).\(config.username)"
+    domainIDPrefix + "\(config.displayAddressLabel).\(config.username)"
 }
 
 func domainFor(config: FnOSConfig) -> NSFileProviderDomain {
@@ -22,7 +22,7 @@ func domainFor(config: FnOSConfig) -> NSFileProviderDomain {
         return domainFor(account: def)
     }
     let domain = NSFileProviderDomain(identifier: NSFileProviderDomainIdentifier(rawValue: legacyDomainID(for: config)),
-                                     displayName: "飞牛NAS (\(config.host))")
+                                     displayName: "飞牛NAS (\(config.displayAddressLabel))")
     domain.supportsSyncingTrash = true
     return domain
 }
@@ -33,7 +33,7 @@ func accountRecord(for accountID: String) -> AccountInfo? {
     }
     if accountID == AccountStore.defaultAccountID, let cfg = SharedConfig.load() {
         let legacyDomain = domainFor(config: cfg)
-        return AccountInfo(id: "default", label: cfg.host, domainID: legacyDomain.identifier.rawValue,
+        return AccountInfo(id: "default", label: cfg.displayAddressLabel, domainID: legacyDomain.identifier.rawValue,
                            displayName: legacyDomain.displayName, enabled: true)
     }
     return nil
@@ -173,10 +173,12 @@ private func printUsage() {
       用法:
         FnNAS                                        打开配置窗口
         FnNAS --configure <host> <port> <user> <password> [--account <id或备注>]
+        FnNAS --configure-fnid <fnId> <user> <password> [--account <id或备注>]
         FnNAS --enable [--account <id或备注>]          登录并注册指定账号 Finder 集成
         FnNAS --disable [--account <id或备注>]         仅移除指定账号 Finder 集成
         FnNAS --status                               查看全部账号与已注册 domain
         FnNAS --test-list [path] [--account <id>]     列出远端目录（诊断）
+        FnNAS --probe-fnconnect <fnId> [--account <id>]  只读验证 FN ID 通道（复用账号凭据，不写配置）
         FnNAS --refresh [path] [--account <id>]       从 NAS 刷新指定账号目录并通知 Finder
         FnNAS --evict <itemIdentifier...> [--account <id>]
     """)
@@ -227,6 +229,27 @@ private func runCLI(_ rawArgs: [String]) -> Never {
             print("❌ 保存失败: \(error.localizedDescription)"); exit(1)
         }
 
+    case "--configure-fnid":
+        guard args.count >= 5 else { printUsage(); exit(2) }
+        let fnId = args[2].trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !fnId.isEmpty else { print("❌ FN ID 不能为空"); exit(2) }
+        var cfg = FnOSConfig(host: "", port: 5667, username: args[3], password: args[4], fnId: fnId)
+        cfg.settings = loadConfigForAccount(accountID)?.settings
+        do {
+            try SharedConfig.save(cfg, accountID: accountID)
+            let existing = AccountStore.loadAccounts().first(where: { $0.id == accountID })
+            if existing == nil {
+                let isDefault = accountID == AccountStore.defaultAccountID
+                let did = isDefault ? legacyDomainID(for: cfg) : "com.guobin.fnnas.acct.\(accountID)"
+                let dname = isDefault ? "飞牛NAS (\(fnId))" : "飞牛NAS - \(fnId)"
+                upsertAccountRecord(AccountInfo(id: accountID, label: fnId, domainID: did,
+                                                displayName: dname, enabled: false))
+            }
+            print("✅ FN ID 配置已保存到账号 \(accountID): \(fnId) user=\(cfg.username)（未启用挂载，可用 --enable 启用）")
+        } catch {
+            print("❌ 保存失败: \(error.localizedDescription)"); exit(1)
+        }
+
     case "--enable":
         guard let cfg = loadConfigForAccount(accountID) else {
             print("❌ 账号 \(accountID) 未配置，先运行 --configure"); exit(1)
@@ -269,7 +292,13 @@ private func runCLI(_ rawArgs: [String]) -> Never {
         for acc in accounts {
             let cfg = loadConfigForAccount(acc.id)
             let mp = mounts.first { $0.accountID == acc.id }?.mountPath ?? AccountStore.mountPath(forAccountID: acc.id) ?? "-"
-            print("账号 \(acc.id) [\(acc.label)]: \(cfg.map { "\($0.host):\($0.port) user=\($0.username)" } ?? "（未配置）")")
+            let addr = cfg.map { c -> String in
+                c.effectiveFnId.map { "FN ID: \($0) user=\(c.username)" } ?? "\(c.host):\(c.port) user=\(c.username)"
+            } ?? "（未配置）"
+            print("账号 \(acc.id) [\(acc.label)]: \(addr)")
+            if let st = SharedConfig.loadChannelStatus(accountID: acc.id) {
+                print("  当前通道=\(st.channel) (\(st.endpoint))")
+            }
             print("  domainID=\(acc.domainID) displayName=\(acc.displayName) enabled=\(acc.enabled)")
             print("  mountPath=\(mp)")
         }
@@ -300,6 +329,37 @@ private func runCLI(_ rawArgs: [String]) -> Never {
             sem.signal()
         }
         _ = sem.wait(timeout: .now() + 60)
+
+    case "--probe-fnconnect":
+        guard args.count > 2 else { print("用法: FnNAS --probe-fnconnect <fnId> [--account <id>]"); exit(2) }
+        guard let cred = loadConfigForAccount(accountID) else { print("❌ 目标账号未配置凭据"); exit(1) }
+        let fnId = args[2].trimmingCharacters(in: .whitespacesAndNewlines)
+        let probeCfg = FnOSConfig(host: "", port: 5667, username: cred.username, password: cred.password, fnId: fnId)
+        let sem = DispatchSemaphore(value: 0)
+        var ok = false
+        Task {
+            do {
+                let c = FnOSClient(config: probeCfg)
+                try await c.login()
+                let ep = c.activeEndpoint
+                print("✅ FN ID 登录成功：通道=\(ep?.channelSummary ?? "-") uid=\(c.uid)")
+                let entries = try await c.list(nil)
+                print("✅ file.ls 根目录 \(entries.count) 项")
+                if let file = entries.first(where: { !$0.isDirectory && $0.size > 0 }) {
+                    let n = min(Int64(1024), file.size)
+                    let data = try await c.downloadRange(remotePath: file.path, start: 0, maxLength: n)
+                    print("✅ Range 0-\(n - 1) 下载 \(data.count) 字节（通道仍为 \(c.activeEndpoint?.channelSummary ?? "-")）")
+                } else {
+                    print("ℹ️ 根目录无可测试普通文件，跳过 Range 验证")
+                }
+                ok = true
+            } catch {
+                print("❌ FN ID 探测失败: \(error.localizedDescription)")
+            }
+            sem.signal()
+        }
+        _ = sem.wait(timeout: .now() + 90)
+        exit(ok ? 0 : 1)
 
     case "--reset":
         // 仅移除目标账号域（不自动重建），用于手动修复脏状态
@@ -614,6 +674,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// UI 保存/连接入口：只更新目标账号配置与目标域，绝不增删其他账号域。
     /// reconnect=false 时仅保存凭证；若 displayName 在已注册域上变更，同 domainID 原地 add 更新属性，不 remove 重建域。
     func saveOrConnectAccount(accountID: String, host: String, port: Int, username: String, password: String,
+                              fnId: String? = nil,
                               label: String, displayName: String, reconnect: Bool,
                               completion: @escaping (Bool, String) -> Void) {
         let cleanLabel = label.trimmingCharacters(in: .whitespaces)
@@ -622,8 +683,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             completion(false, err)
             return
         }
-        if host.trimmingCharacters(in: .whitespaces).isEmpty || username.trimmingCharacters(in: .whitespaces).isEmpty {
-            completion(false, "主机与用户名不能为空")
+        let cleanFnId = fnId?.trimmingCharacters(in: .whitespaces) ?? ""
+        let useFnId = !cleanFnId.isEmpty
+        if (useFnId ? false : host.trimmingCharacters(in: .whitespaces).isEmpty) || username.trimmingCharacters(in: .whitespaces).isEmpty {
+            completion(false, useFnId ? "FN ID 与用户名不能为空" : "主机与用户名不能为空")
             return
         }
         let existing = loadConfigForAccount(accountID)
@@ -632,9 +695,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             completion(false, "密码不能为空")
             return
         }
-        var cfg = FnOSConfig(host: host.trimmingCharacters(in: .whitespaces), port: port,
+        var cfg = FnOSConfig(host: useFnId ? "" : host.trimmingCharacters(in: .whitespaces),
+                             port: useFnId ? 5667 : port,
                              username: username.trimmingCharacters(in: .whitespaces),
-                             password: effectivePassword)
+                             password: effectivePassword,
+                             fnId: useFnId ? cleanFnId : nil)
         cfg.settings = existing?.settings
         do {
             try SharedConfig.save(cfg, accountID: accountID)
@@ -644,9 +709,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
 
         var record = accountRecord(for: accountID) ?? AccountInfo(
-            id: accountID, label: cleanLabel.isEmpty ? host : cleanLabel,
+            id: accountID, label: cleanLabel.isEmpty ? cfg.displayAddressLabel : cleanLabel,
             domainID: accountID == "default" ? legacyDomainID(for: cfg) : "com.guobin.fnnas.acct.\(accountID)",
-            displayName: cleanDisplay.isEmpty ? "飞牛NAS (\(cfg.host))" : cleanDisplay, enabled: false)
+            displayName: cleanDisplay.isEmpty ? "飞牛NAS (\(cfg.displayAddressLabel))" : cleanDisplay, enabled: false)
         let oldDisplayName = record.displayName
         if !cleanLabel.isEmpty { record.label = cleanLabel }
         if !cleanDisplay.isEmpty { record.displayName = cleanDisplay }
@@ -679,7 +744,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         Task {
             do {
-                let c = FnOSClient(config: cfg)
+                let c = FnOSClient(config: cfg, accountID: accountID)
                 try await c.login()
                 NSFileProviderManager.add(domainFor(account: record)) { error in
                     DispatchQueue.main.async {

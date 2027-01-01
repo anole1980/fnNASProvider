@@ -12,6 +12,7 @@ mkdir -p "$APP/Contents/MacOS" "$APPEX/Contents/MacOS"
 echo "== 编译宿主 App =="
 swiftc -O -swift-version 5 \
   "$ROOT/sources/Shared/FnOSClient.swift" \
+  "$ROOT/sources/Shared/FNConnectResolver.swift" \
   "$ROOT/sources/Shared/SharedConfig.swift" \
   "$ROOT/sources/Shared/ProviderSettings.swift" \
   "$ROOT/sources/Shared/AccountStore.swift" \
@@ -23,6 +24,7 @@ swiftc -O -swift-version 5 \
 echo "== 编译 FileProvider 扩展 =="
 swiftc -O -swift-version 5 -parse-as-library \
   "$ROOT/sources/Shared/FnOSClient.swift" \
+  "$ROOT/sources/Shared/FNConnectResolver.swift" \
   "$ROOT/sources/Shared/SharedConfig.swift" \
   "$ROOT/sources/Shared/ProviderSettings.swift" \
   "$ROOT/sources/Shared/AccountStore.swift" \

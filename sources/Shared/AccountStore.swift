@@ -97,8 +97,8 @@ enum AccountStore {
         if let cfg = SharedConfig.load() {
             let legacyID = domainIDPrefix + "\(cfg.host).\(cfg.username)"
             if accounts.isEmpty, domainID == legacyID {
-                return AccountInfo(id: defaultAccountID, label: cfg.host,
-                                   domainID: domainID, displayName: "飞牛NAS (\(cfg.host))", enabled: true)
+                return AccountInfo(id: defaultAccountID, label: cfg.displayAddressLabel,
+                                   domainID: domainID, displayName: "飞牛NAS (\(cfg.displayAddressLabel))", enabled: true)
             }
         }
         return nil
@@ -139,7 +139,7 @@ enum AccountStore {
             }
 
             let legacyDomainID = domainIDPrefix + "\(legacy.host).\(legacy.username)"
-            let fallbackDisplay = "飞牛NAS (\(legacy.host))"
+            let fallbackDisplay = "飞牛NAS (\(legacy.displayAddressLabel))"
             var actualDomainID = legacyDomainID
             var actualDisplay = fallbackDisplay
 
@@ -191,7 +191,7 @@ enum AccountStore {
                 if !fm.fileExists(atPath: p) { fm.createFile(atPath: p, contents: nil) }
             }
 
-            let info = AccountInfo(id: defaultAccountID, label: legacy.host,
+            let info = AccountInfo(id: defaultAccountID, label: legacy.displayAddressLabel,
                                    domainID: actualDomainID, displayName: actualDisplay, enabled: true)
             writeAccountsUnlocked([info])
             return [info]
