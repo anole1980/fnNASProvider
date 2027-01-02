@@ -32,6 +32,7 @@ swiftc -O -swift-version 5 -parse-as-library \
   "$ROOT/sources/Extension/FnOSItem.swift" \
   "$ROOT/sources/Extension/FnOSEnumerator.swift" \
   "$ROOT/sources/Extension/FileProviderExtension.swift" \
+  "$ROOT/sources/Extension/StreamSession.swift" \
   -Xlinker -e -Xlinker _NSExtensionMain -lextension \
   -o "$APPEX/Contents/MacOS/FnNASFileProvider"
 

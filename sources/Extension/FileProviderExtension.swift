@@ -40,7 +40,7 @@ final class FileProviderExtension: NSObject, NSFileProviderReplicatedExtension, 
         if let existing = DomainSharedContext.registry[domainID] {
             s = existing
         } else {
-            s = DomainSharedContext(accountID: resolvedID)
+            s = DomainSharedContext(accountID: resolvedID, domain: domain)
             DomainSharedContext.registry[domainID] = s
         }
         s.lock.lock()
@@ -821,6 +821,14 @@ final class FileProviderExtension: NSObject, NSFileProviderReplicatedExtension, 
                     }
                 }
                 let expected = item?.byteSize ?? 0
+                if let localURL = self.sync.streamSessionManager.materializedFileIfReady(
+                    for: itemIdentifier, expectedSize: expected,
+                    mtime: item?.modified ?? Date(timeIntervalSince1970: 0)) {
+                    Self.log.info("边下边存命中完整缓存，直接物化 \(path, privacy: .public)")
+                    progress.completedUnitCount = progress.totalUnitCount
+                    completionHandler(localURL, item, nil)
+                    return
+                }
                 let tmpDir = try NSFileProviderManager(for: domain)!.temporaryDirectoryURL()
                 let tmpURL = tmpDir.appendingPathComponent(UUID().uuidString)
                 Self.log.info("全量下载 \(path, privacy: .public) size=\(expected, privacy: .public)")
@@ -1269,6 +1277,7 @@ final class FileProviderExtension: NSObject, NSFileProviderReplicatedExtension, 
             progress.completedUnitCount = progress.totalUnitCount
             completionHandler(nil)
         case Self.actionEvict:
+            sync.streamSessionManager.discard(itemIdentifiers: targets)
             guard let mgr = NSFileProviderManager(for: domain) else {
                 progress.completedUnitCount = progress.totalUnitCount
                 completionHandler(FnOSErrors.serverUnreachable("无法访问文件提供程序管理器"))
@@ -1338,15 +1347,14 @@ final class FileProviderExtension: NSObject, NSFileProviderReplicatedExtension, 
     func supportedServiceSources(for itemIdentifier: NSFileProviderItemIdentifier,
                                  completionHandler: @escaping ([NSFileProviderServiceSource]?, Error?) -> Void) -> Progress {
         cacheActionSourcesLock.lock()
-        if let existing = cacheActionSources[itemIdentifier.rawValue] {
-            cacheActionSourcesLock.unlock()
-            completionHandler([existing], nil)
-            return Progress()
+        let existing = cacheActionSources[itemIdentifier.rawValue]
+        if existing == nil {
+            cacheActionSources[itemIdentifier.rawValue] = CacheActionsServiceSource(itemIdentifier: itemIdentifier, provider: self)
         }
-        let source = CacheActionsServiceSource(itemIdentifier: itemIdentifier, provider: self)
-        cacheActionSources[itemIdentifier.rawValue] = source
+        let cacheSource = cacheActionSources[itemIdentifier.rawValue]!
         cacheActionSourcesLock.unlock()
-        completionHandler([source], nil)
+        let streamSource = sync.streamSessionManager.serviceSource(for: itemIdentifier)
+        completionHandler([cacheSource, streamSource], nil)
         return Progress()
     }
 
@@ -1405,7 +1413,22 @@ final class FileProviderExtension: NSObject, NSFileProviderReplicatedExtension, 
         var wsDeltas: [(version: UInt64, upserted: Set<String>, deleted: Set<String>)] = []
         var warmUpDone = false
 
-        init(accountID: String) {
+        let accountID: String
+        let domain: NSFileProviderDomain
+        lazy var streamSessionManager: StreamSessionManager = {
+            StreamSessionManager(accountID: accountID, domain: domain, itemPathMap: itemPathMap,
+                                 metaLookup: { [weak self] itemID -> (size: Int64, mtime: Date)? in
+                                     guard let self, let path = self.itemPathMap.path(for: itemID) else { return nil }
+                                     self.cacheLock.lock()
+                                     defer { self.cacheLock.unlock() }
+                                     guard let e = self.cache[path], !e.isDirectory, e.size > 0 else { return nil }
+                                     return (e.size, e.mtime)
+                                 })
+        }()
+
+        init(accountID: String, domain: NSFileProviderDomain) {
+            self.accountID = accountID
+            self.domain = domain
             itemPathMap = ItemPathMap(fileURL: URL(fileURLWithPath: SharedConfig.accountDir(accountID))
                 .appendingPathComponent("itemmap.json"))
         }
